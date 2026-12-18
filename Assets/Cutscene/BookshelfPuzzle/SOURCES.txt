@@ -1,0 +1,17 @@
+Bookshelf puzzle asset sources (real stock photography, no AI-generated images)
+
+Bookshelf.jpg
+  "Abbotsford House Study Room" by Michael D Beckwith, Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Abbotsford_House_Study_Room.jpg
+  License: CC0 1.0
+
+Book1.png - Book5.png
+  Crops of "Books-bookshelf-bookstore-159778" by MorningbirdPhoto, Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Books-bookshelf-bookstore-159778.jpg
+  License: CC0 1.0
+
+CrackPiece.jpg / CrackShard.png
+  "Art-broken-explosion-glass (24300206666)", Wikimedia Commons (Flickr / Pixel.la)
+  https://commons.wikimedia.org/wiki/File:Art-broken-explosion-glass_(24300206666).jpg
+  License: CC0 1.0
+  CrackShard.png is a crop of this photograph.

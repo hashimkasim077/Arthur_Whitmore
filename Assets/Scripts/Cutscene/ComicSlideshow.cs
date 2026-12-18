@@ -5,9 +5,27 @@ using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
 /// <summary>
+/// A room in the house and where its doors lead. -1 means no door that way.
+/// </summary>
+[System.Serializable]
+public class HouseRoom
+{
+    public string roomName;
+    public Texture2D image;
+    public int forwardRoom = -1;
+    public int backRoom = -1;
+    public int branchRoom = -1;
+    public string branchLabel = "Upstairs";
+    public bool showExit;
+}
+
+/// <summary>
 /// Automatic comic slideshow for FA1-FA7.
 /// Shows each image for displayDuration seconds with smooth fade transitions.
 /// Skip button jumps straight to the gameplay scene.
+/// When the final panel finishes, the screen fades to solid black and the
+/// "ARTHUR WHITMORE — Buried in Silence" title card smoothly fades in.
+/// The title card is followed by a second cutscene (FZ1-FZ4), then gameplay.
 /// Attach to an empty GameObject in the Cutscene scene.
 /// </summary>
 public class ComicSlideshow : MonoBehaviour
@@ -16,11 +34,64 @@ public class ComicSlideshow : MonoBehaviour
     [Tooltip("Assign FA1 to FA7 textures in order.")]
     public List<Texture2D> slides = new List<Texture2D>();
 
+    [Header("Post-Title Cutscene (FZ1-FZ4 in order)")]
+    [Tooltip("Shown after the title card. Assign FZ1 to FZ4 textures in order.")]
+    public List<Texture2D> postTitleSlides = new List<Texture2D>();
+
     [Header("UI References")]
     [Tooltip("RawImage that fills the screen and displays the comic panels.")]
     public RawImage displayImage;
     [Tooltip("Button that skips the entire cutscene.")]
     public Button skipButton;
+
+    [Header("Outro: Fade to Black + Title Card")]
+    [Tooltip("Full-screen black overlay (with CanvasGroup) that fades the screen to solid black after the last slide.")]
+    public CanvasGroup blackOverlay;
+    [Tooltip("Title card UI (with CanvasGroup) that smoothly fades in over the black screen.")]
+    public CanvasGroup titleCard;
+    [Tooltip("Seconds to fade the screen to solid black after the last slide.")]
+    public float blackFadeDuration = 1.5f;
+    [Tooltip("Seconds to hold on solid black before the title card begins fading in.")]
+    public float blackHoldDuration = 0.6f;
+    [Tooltip("Seconds to smoothly fade the title card in.")]
+    public float titleFadeDuration = 2f;
+    [Tooltip("Seconds the title card stays fully visible.")]
+    public float titleHoldDuration = 3f;
+    [Tooltip("Optional: load the gameplay scene after the cutscene finishes. Off = end on the city map.")]
+    public bool loadGameplayAfterTitle = true;
+
+    [Header("Dialogue over Final Slide (FZ4)")]
+    [Tooltip("Optional interactive interview shown over the last post-title slide.")]
+    public InterrogationManager interrogationManager;
+    [Tooltip("Fallback linear lines if no interrogation manager is assigned.")]
+    public List<DialogueLine> finalSlideDialogue = new List<DialogueLine>();
+    [Tooltip("Play the dialogue over the final slide.")]
+    public bool playDialogueOnFinalSlide = true;
+
+    [Header("Map After Conversation")]
+    [Tooltip("Map image shown after the interview finishes.")]
+    public Texture2D postConversationMap;
+    [Tooltip("Marker icon over the map (CanvasGroup), faded in with the map.")]
+    public CanvasGroup mapMarker;
+    [Tooltip("Rooms in the house, with the room index each door leads to.")]
+    public List<HouseRoom> houseRooms = new List<HouseRoom>();
+    [Tooltip("Navigation overlay shown over the interior panels.")]
+    public CanvasGroup houseNavigation;
+    [Tooltip("Clock puzzle shown in the living room.")]
+    public ClockPuzzle clockPuzzle;
+    [Tooltip("Bookshelf puzzle shown in the bedroom.")]
+    public BookshelfPuzzle bookshelfPuzzle;
+    [Tooltip("Spoon/cabinet puzzle spread across the rooms.")]
+    public SpoonPuzzle spoonPuzzle;
+    public Button navBackButton;
+    public Button navForwardButton;
+    public Button navBranchButton;
+    public Button navExitButton;
+    public Text navBackLabel;
+    public Text navForwardLabel;
+    public Text navBranchLabel;
+    [Tooltip("How long the map stays fully visible (seconds).")]
+    public float postConversationDuration = 5f;
 
     [Header("Timing")]
     [Tooltip("How long each image stays fully visible (seconds).")]
@@ -35,6 +106,10 @@ public class ComicSlideshow : MonoBehaviour
 
     private CanvasGroup fadeGroup;
     private Coroutine playRoutine;
+    private bool mapReached;
+    private bool houseOpened;
+    private int currentRoom;
+    private Coroutine panelRoutine;
 
     private void Awake()
     {
@@ -44,6 +119,25 @@ public class ComicSlideshow : MonoBehaviour
             if (fadeGroup == null)
                 fadeGroup = displayImage.gameObject.AddComponent<CanvasGroup>();
             fadeGroup.alpha = 0f;
+        }
+
+        if (blackOverlay != null)
+        {
+            blackOverlay.alpha = 0f;
+            blackOverlay.blocksRaycasts = false;
+        }
+
+        if (titleCard != null)
+        {
+            titleCard.alpha = 0f;
+            titleCard.blocksRaycasts = false;
+        }
+
+        if (mapMarker != null)
+        {
+            mapMarker.alpha = 0f;
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
         }
 
         if (skipButton != null)
@@ -59,6 +153,20 @@ public class ComicSlideshow : MonoBehaviour
             Play();
     }
 
+    private void Update()
+    {
+        // Escape skips the whole cutscene, even during the interview UI.
+#if ENABLE_INPUT_SYSTEM
+        if (UnityEngine.InputSystem.Keyboard.current == null ||
+            !UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+            return;
+#else
+        if (!Input.GetKeyDown(KeyCode.Escape))
+            return;
+#endif
+        SkipCutscene();
+    }
+
     private void OnDestroy()
     {
         if (skipButton != null)
@@ -69,6 +177,16 @@ public class ComicSlideshow : MonoBehaviour
     {
         if (playRoutine != null)
             StopCoroutine(playRoutine);
+        mapReached = false;
+        houseOpened = false;
+        currentRoom = 0;
+        if (panelRoutine != null) StopCoroutine(panelRoutine);
+        if (houseNavigation != null)
+        {
+            houseNavigation.alpha = 0f;
+            houseNavigation.blocksRaycasts = false;
+            houseNavigation.interactable = false;
+        }
         playRoutine = StartCoroutine(PlaySlideshow());
     }
 
@@ -90,6 +208,14 @@ public class ComicSlideshow : MonoBehaviour
 
         float halfFade = Mathf.Max(0.05f, fadeDuration * 0.5f);
 
+        // Remember the final panel that actually has an image.
+        int lastValidIndex = -1;
+        for (int i = 0; i < slides.Count; i++)
+        {
+            if (slides[i] != null)
+                lastValidIndex = i;
+        }
+
         for (int i = 0; i < slides.Count; i++)
         {
             if (slides[i] == null)
@@ -102,41 +228,384 @@ public class ComicSlideshow : MonoBehaviour
 
             // Fade in
             yield return Fade(0f, 1f, halfFade);
-            // Hold fully visible for 5 seconds
+            // Hold fully visible
             yield return new WaitForSecondsRealtime(displayDuration);
-            // Fade out (skip fade-out on last slide for a cleaner scene switch,
-            // but keep it for consistent pacing)
-            yield return Fade(1f, 0f, halfFade);
+
+            // Keep the final panel on screen so the outro can fade it out to black.
+            if (i < lastValidIndex)
+                yield return Fade(1f, 0f, halfFade);
         }
 
-        LoadGameplay();
+        // The last panel has finished: fade to solid black, then reveal the title card.
+        yield return PlayOutro();
+
+        // Then play the second cutscene (FZ1-FZ4) before entering gameplay.
+        if (postTitleSlides != null && postTitleSlides.Count > 0)
+            yield return PlayPostTitleCutscene();
+
+        if (loadGameplayAfterTitle)
+            LoadGameplay();
+    }
+
+    /// <summary>
+    /// Clears the title card and plays the FZ slides with the same fade styling.
+    /// </summary>
+    private IEnumerator PlayPostTitleCutscene()
+    {
+        // Skipping is available again now that the title card is done.
+        if (skipButton != null)
+            skipButton.interactable = true;
+
+        // Hide the title card and the previous comic panel while the screen is black.
+        if (titleCard != null)
+        {
+            yield return FadeGroup(titleCard, 1f, 0f, titleFadeDuration);
+            titleCard.blocksRaycasts = false;
+        }
+
+        if (fadeGroup != null && fadeGroup.alpha > 0f)
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, blackFadeDuration);
+
+        // Reveal the display area again.
+        if (blackOverlay != null)
+        {
+            yield return FadeGroup(blackOverlay, 1f, 0f, blackFadeDuration);
+            blackOverlay.blocksRaycasts = false;
+        }
+
+        float halfFade = Mathf.Max(0.05f, fadeDuration * 0.5f);
+        int lastValidIndex = -1;
+        for (int i = 0; i < postTitleSlides.Count; i++)
+        {
+            if (postTitleSlides[i] != null)
+                lastValidIndex = i;
+        }
+
+        for (int i = 0; i < postTitleSlides.Count; i++)
+        {
+            if (postTitleSlides[i] == null)
+            {
+                Debug.LogWarning($"[ComicSlideshow] Post-title slide {i} is null, skipping.", this);
+                continue;
+            }
+
+            displayImage.texture = postTitleSlides[i];
+
+            yield return Fade(0f, 1f, halfFade);
+            yield return new WaitForSecondsRealtime(displayDuration);
+
+            // The final slide hosts the dialogue scene.
+            if (i == lastValidIndex && playDialogueOnFinalSlide)
+                yield return PlayFinalDialogue();
+
+            if (i < lastValidIndex)
+                yield return Fade(1f, 0f, halfFade);
+        }
+
+        // The city map (or the final panel) stays on screen as the ending.
+    }
+
+    /// <summary>
+    /// Shows the dialogue box over the final FZ panel and waits until it closes.
+    /// </summary>
+    private IEnumerator PlayFinalDialogue()
+    {
+        if (!playDialogueOnFinalSlide)
+            yield break;
+
+        if (interrogationManager != null)
+        {
+            interrogationManager.Begin();
+            while (interrogationManager.IsActive)
+                yield return null;
+        }
+        else if (finalSlideDialogue != null && finalSlideDialogue.Count > 0)
+        {
+            // Legacy linear dialogue fallback.
+            DialogueManager dm = FindAnyObjectByType<DialogueManager>();
+            if (dm == null)
+                yield break;
+            dm.lines = finalSlideDialogue;
+            dm.StartDialogue();
+            while (dm.IsActive)
+                yield return null;
+        }
+
+        // Reveal the city map once the conversation is over.
+        yield return ShowPostConversationMap();
+
+        yield return new WaitForSecondsRealtime(0.4f);
+    }
+
+    /// <summary>Crossfades from the final panel to the map and leaves it on screen.</summary>
+    private IEnumerator ShowPostConversationMap()
+    {
+        if (postConversationMap == null)
+            yield break;
+
+        float halfFade = Mathf.Max(0.05f, fadeDuration * 0.5f);
+        yield return Fade(1f, 0f, halfFade);
+
+        displayImage.texture = postConversationMap;
+        yield return Fade(0f, 1f, halfFade);
+        yield return RevealMapMarker();
+        mapReached = true;
+        yield return new WaitForSecondsRealtime(postConversationDuration);
+    }
+
+    /// <summary>
+    /// Fades the whole screen to solid black and then smoothly fades the title card in.
+    /// </summary>
+    private IEnumerator PlayOutro()
+    {
+        // Keep Skip available through the title card and the second cutscene.
+        if (skipButton != null)
+            skipButton.interactable = true;
+
+        // 1. Fade the screen to solid black.
+        if (blackOverlay != null)
+        {
+            blackOverlay.blocksRaycasts = true;
+            yield return FadeGroup(blackOverlay, 0f, 1f, blackFadeDuration);
+        }
+        else if (fadeGroup != null)
+        {
+            // Fallback if no overlay is assigned: at least fade out the comic panel.
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, blackFadeDuration);
+        }
+
+        if (blackHoldDuration > 0f)
+            yield return new WaitForSecondsRealtime(blackHoldDuration);
+
+        // 2. Smoothly fade in the title card over the black screen.
+        if (titleCard != null)
+        {
+            titleCard.blocksRaycasts = true;
+            yield return FadeGroup(titleCard, 0f, 1f, titleFadeDuration);
+        }
+
+        if (titleHoldDuration > 0f)
+            yield return new WaitForSecondsRealtime(titleHoldDuration);
     }
 
     private IEnumerator Fade(float from, float to, float duration)
     {
         if (fadeGroup == null)
             yield break;
+        yield return FadeGroup(fadeGroup, from, to, duration);
+    }
+
+    private IEnumerator FadeGroup(CanvasGroup group, float from, float to, float duration)
+    {
+        if (group == null)
+            yield break;
 
         float elapsed = 0f;
-        fadeGroup.alpha = from;
+        group.alpha = from;
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
-            fadeGroup.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration));
+            group.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / duration));
             yield return null;
         }
-        fadeGroup.alpha = to;
+        group.alpha = to;
     }
 
-    /// <summary>Called by the Skip button. Loads gameplay immediately.</summary>
+    /// <summary>
+    /// Called by the Skip button / Escape. Ends the interview if it is running,
+    /// otherwise jumps straight to the map ending. Never loads gameplay.
+    /// </summary>
     public void SkipCutscene()
     {
+        if (mapReached)
+            return;
+
+        if (interrogationManager != null && interrogationManager.IsActive)
+        {
+            // Let the running sequence continue into the map.
+            interrogationManager.End();
+            return;
+        }
+
         if (playRoutine != null)
         {
             StopCoroutine(playRoutine);
             playRoutine = null;
         }
-        LoadGameplay();
+        playRoutine = StartCoroutine(ShowMapEnding());
+    }
+
+    /// <summary>Fades everything away and reveals the map as the ending.</summary>
+    private IEnumerator ShowMapEnding()
+    {
+        if (postConversationMap == null || displayImage == null)
+            yield break;
+
+        if (blackOverlay != null)
+            yield return FadeGroup(blackOverlay, blackOverlay.alpha, 0f, 0.2f);
+        if (titleCard != null)
+            yield return FadeGroup(titleCard, titleCard.alpha, 0f, 0.2f);
+        if (fadeGroup != null)
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, 0.15f);
+
+        displayImage.texture = postConversationMap;
+        yield return Fade(0f, 1f, Mathf.Max(0.05f, fadeDuration * 0.5f));
+        yield return RevealMapMarker();
+        mapReached = true;
+    }
+
+    private IEnumerator RevealMapMarker()
+    {
+        if (mapMarker == null)
+            yield break;
+        mapMarker.blocksRaycasts = true;
+        mapMarker.interactable = true;
+        yield return FadeGroup(mapMarker, 0f, 1f, 0.5f);
+    }
+
+    /// <summary>Called by the house marker on the map. Enters the living room.</summary>
+    public void OpenHouse()
+    {
+        if (houseOpened || !mapReached || displayImage == null)
+            return;
+        if (houseRooms == null || houseRooms.Count == 0)
+            return;
+
+        houseOpened = true;
+        currentRoom = 0;
+        if (panelRoutine != null) StopCoroutine(panelRoutine);
+        panelRoutine = StartCoroutine(ShowHouseInterior());
+    }
+
+    private IEnumerator ShowHouseInterior()
+    {
+        if (mapMarker != null)
+        {
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
+            yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
+        }
+
+        if (fadeGroup != null)
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, 0.25f);
+
+        ApplyRoomTexture();
+        UpdateNav();
+        yield return Fade(0f, 1f, 0.5f);
+
+        if (houseNavigation != null)
+        {
+            houseNavigation.alpha = 0f;
+            houseNavigation.blocksRaycasts = true;
+            houseNavigation.interactable = true;
+            yield return FadeGroup(houseNavigation, 0f, 1f, 0.3f);
+        }
+        panelRoutine = null;
+    }
+
+    private void ApplyRoomTexture()
+    {
+        if (displayImage == null || houseRooms == null || currentRoom < 0 || currentRoom >= houseRooms.Count)
+            return;
+        Texture2D image = houseRooms[currentRoom].image;
+        if (image != null)
+            displayImage.texture = image;
+    }
+
+    /// <summary>Shows or hides doors based on the current room.</summary>
+    private void UpdateNav()
+    {
+        if (houseRooms == null || currentRoom < 0 || currentRoom >= houseRooms.Count)
+            return;
+        HouseRoom room = houseRooms[currentRoom];
+
+        if (navBackButton != null) navBackButton.gameObject.SetActive(room.backRoom >= 0);
+        if (navForwardButton != null) navForwardButton.gameObject.SetActive(room.forwardRoom >= 0);
+        if (navBranchButton != null) navBranchButton.gameObject.SetActive(room.branchRoom >= 0);
+        if (navExitButton != null) navExitButton.gameObject.SetActive(room.showExit);
+
+        if (navBackLabel != null) navBackLabel.text = room.backRoom >= 0 ? "<" : "";
+        if (navForwardLabel != null) navForwardLabel.text = room.forwardRoom >= 0 ? ">" : "";
+        if (navBranchLabel != null && room.branchRoom >= 0)
+            navBranchLabel.text = room.branchLabel;
+
+        if (clockPuzzle != null)
+            clockPuzzle.SetRoom(currentRoom);
+        if (bookshelfPuzzle != null)
+            bookshelfPuzzle.SetRoom(currentRoom);
+        if (spoonPuzzle != null)
+            spoonPuzzle.NoteRoom(currentRoom);
+    }
+
+    private void EnterRoom(int index)
+    {
+        if (index < 0 || index >= houseRooms.Count)
+            return;
+        currentRoom = index;
+        if (panelRoutine != null) StopCoroutine(panelRoutine);
+        panelRoutine = StartCoroutine(SwapRoom());
+    }
+
+    /// <summary>Door forward (Living Room -> Dining Room -> Kitchen).</summary>
+    public void GoForward()
+    {
+        if (!houseOpened || houseRooms == null || currentRoom < 0 || currentRoom >= houseRooms.Count)
+            return;
+        EnterRoom(houseRooms[currentRoom].forwardRoom);
+    }
+
+    /// <summary>Door backward along the current path.</summary>
+    public void GoBack()
+    {
+        if (!houseOpened || houseRooms == null || currentRoom < 0 || currentRoom >= houseRooms.Count)
+            return;
+        EnterRoom(houseRooms[currentRoom].backRoom);
+    }
+
+    /// <summary>Alternate door, e.g. Dining Room -> Upstairs.</summary>
+    public void GoBranch()
+    {
+        if (!houseOpened || houseRooms == null || currentRoom < 0 || currentRoom >= houseRooms.Count)
+            return;
+        EnterRoom(houseRooms[currentRoom].branchRoom);
+    }
+
+    /// <summary>Living Room only: return to the city map.</summary>
+    public void ExitHouse()
+    {
+        if (!houseOpened)
+            return;
+        houseOpened = false;
+        if (panelRoutine != null) StopCoroutine(panelRoutine);
+        panelRoutine = StartCoroutine(ReturnToMap());
+    }
+
+    private IEnumerator SwapRoom()
+    {
+        if (fadeGroup != null)
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, 0.18f);
+        ApplyRoomTexture();
+        UpdateNav();
+        yield return Fade(0f, 1f, 0.28f);
+        panelRoutine = null;
+    }
+
+    private IEnumerator ReturnToMap()
+    {
+        if (houseNavigation != null)
+        {
+            houseNavigation.blocksRaycasts = false;
+            houseNavigation.interactable = false;
+            yield return FadeGroup(houseNavigation, houseNavigation.alpha, 0f, 0.2f);
+        }
+
+        if (fadeGroup != null)
+            yield return FadeGroup(fadeGroup, fadeGroup.alpha, 0f, 0.2f);
+
+        displayImage.texture = postConversationMap;
+        yield return Fade(0f, 1f, 0.35f);
+        yield return RevealMapMarker();
+        panelRoutine = null;
     }
 
     private void LoadGameplay()

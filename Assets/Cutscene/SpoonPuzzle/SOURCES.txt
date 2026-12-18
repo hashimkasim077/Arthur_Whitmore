@@ -1,0 +1,17 @@
+Spoon / cupboard puzzle asset sources (real stock photography, no AI-generated images)
+
+Cabinet.jpg
+  "Kast, Herman Doomer, ca. 1635 - ca. 1645 (BK-1975-81)", Rijksmuseum Amsterdam,
+  via Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Kast,_Herman_Doomer,_ca._1635_-_ca._1645_(BK-1975-81).jpg
+  License: CC0 1.0
+
+Spoon.jpg
+  "Silver Spoon MET LC 2005 39 s01", Metropolitan Museum of Art, via Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Silver_Spoon_MET_LC_2005_39_s01.jpg
+  License: CC0 1.0
+
+CrackedPiece.png
+  Crop of "Art-broken-explosion-glass (24300206666)", Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Art-broken-explosion-glass_(24300206666).jpg
+  License: CC0 1.0

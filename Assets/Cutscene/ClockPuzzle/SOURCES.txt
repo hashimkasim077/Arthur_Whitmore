@@ -1,0 +1,20 @@
+Clock puzzle asset sources (no AI-generated images)
+
+ClockFace.png
+  "Analogue clock face" by Tkgd2007, Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Analogue_clock_face.svg
+  License: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+
+Box.jpg
+  "Wooden box with sliding lid - Museo Egizio, Turin S 14396 c p01", Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:Wooden_box_with_sliding_lid_-_Museo_Egizio,_Turin_S_14396_c_p01.jpg
+  License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Key.jpg
+  "Key-192202" by lilmedia, Wikimedia Commons (via Pixabay)
+  https://commons.wikimedia.org/wiki/File:Key-192202.jpg
+  License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+HourHand.png / MinuteHand.png
+  Original simple vector-style hand shapes drawn procedurally for this project.
+  Royalty-free; no third-party artwork used.
