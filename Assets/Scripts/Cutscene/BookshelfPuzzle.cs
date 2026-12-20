@@ -138,7 +138,7 @@ public class BookshelfPuzzle : MonoBehaviour
         lidY = 0f;
         if (compartmentGroup != null) compartmentGroup.alpha = 0f;
         if (crackGroup != null) crackGroup.alpha = 0f;
-        if (hintText != null) hintText.text = "Arrange the volumes from earliest to latest.";
+        if (hintText != null) hintText.text = "Arrange the volumes from earliest to latest. The picture frame on the corridor wall holds the clue.";
         if (foundText != null) foundText.gameObject.SetActive(false);
         if (compartmentLid != null) compartmentLid.anchoredPosition = new Vector2(compartmentLid.anchoredPosition.x, 0f);
         UpdateVisuals();
@@ -173,7 +173,7 @@ public class BookshelfPuzzle : MonoBehaviour
         if (selected == slot)
         {
             selected = -1;
-            if (hintText != null) hintText.text = "Arrange the volumes from earliest to latest.";
+            if (hintText != null) hintText.text = "Arrange the volumes from earliest to latest. The picture frame on the corridor wall holds the clue.";
             return;
         }
 
@@ -243,10 +243,10 @@ public class BookshelfPuzzle : MonoBehaviour
         if (!solved || collected)
             return;
         collected = true;
-        GameInventory.Add("crack_piece", "Crack Piece");
+        GameInventory.Add("cracked_piece_3", "Cracked Piece");
         if (crackGroup != null) crackGroup.alpha = 0f;
         if (foundText != null) foundText.gameObject.SetActive(true);
-        if (hintText != null) hintText.text = "Collected: Crack Piece";
+        if (hintText != null) hintText.text = "Collected: Cracked Piece";
         if (compartmentGroup != null)
         {
             compartmentGroup.blocksRaycasts = false;

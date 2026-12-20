@@ -80,7 +80,20 @@ public class InventorySidebar : MonoBehaviour
             }
 
             if (slotIcons != null && i < slotIcons.Length && slotIcons[i] != null)
-                slotIcons[i].enabled = !string.IsNullOrEmpty(name);
+            {
+                Texture2D icon = GameInventory.GetIcon(index);
+                if (icon != null)
+                {
+                    slotIcons[i].sprite = Sprite.Create(icon,
+                        new Rect(0f, 0f, icon.width, icon.height), new Vector2(0.5f, 0.5f));
+                    slotIcons[i].enabled = true;
+                }
+                else
+                {
+                    slotIcons[i].sprite = null;
+                    slotIcons[i].enabled = !string.IsNullOrEmpty(name);
+                }
+            }
         }
 
         if (rangeLabel != null)

@@ -93,6 +93,21 @@ public class ComicSlideshow : MonoBehaviour
     [Tooltip("How long the map stays fully visible (seconds).")]
     public float postConversationDuration = 5f;
 
+    [Header("Act 3 - Jonathan Vale Interview")]
+    [Tooltip("Static backdrop shown behind the Jonathan Vale interview.")]
+    public Texture2D valeInterviewBackdrop;
+    private bool valeInterviewOpened;
+
+    [Header("Act 4 - Edmund's Office")]
+    [Tooltip("Runtime office view with the Act 4 puzzles and interviews.")]
+    public EdmundOffice office;
+
+    /// <summary>True while the Act 3 interview view is on screen.</summary>
+    public bool IsValeInterviewOpen { get { return valeInterviewOpened; } }
+
+    /// <summary>True while the Act 4 office view is on screen.</summary>
+    public bool IsOfficeOpen { get { return office != null && office.IsOpen; } }
+
     [Header("Timing")]
     [Tooltip("How long each image stays fully visible (seconds).")]
     public float displayDuration = 5f;
@@ -164,6 +179,28 @@ public class ComicSlideshow : MonoBehaviour
         if (!Input.GetKeyDown(KeyCode.Escape))
             return;
 #endif
+        // Escape leaves the Act 3 interview instead of skipping the cutscene.
+        if (valeInterviewOpened)
+        {
+            if (interrogationManager != null)
+                interrogationManager.End();
+            return;
+        }
+
+        // Escape closes the Act 4 office view.
+        if (IsOfficeOpen)
+        {
+            office.Close();
+            return;
+        }
+
+        // While inside the house, Escape returns to the city map instead of
+        // doing nothing (the map has already been reached).
+        if (houseOpened)
+        {
+            ExitHouse();
+            return;
+        }
         SkipCutscene();
     }
 
@@ -462,6 +499,90 @@ public class ComicSlideshow : MonoBehaviour
         mapMarker.interactable = true;
         yield return FadeGroup(mapMarker, 0f, 1f, 0.5f);
     }
+
+    /// <summary>Act 3: opens the Jonathan Vale interview from the city map.</summary>
+    public void OpenValeInterview()
+    {
+        if (!mapReached || valeInterviewOpened || displayImage == null || interrogationManager == null)
+            return;
+        StartCoroutine(ValeInterviewRoutine());
+    }
+
+    private IEnumerator ValeInterviewRoutine()
+    {
+        valeInterviewOpened = true;
+
+        // Hide the map marker so its hotspots cannot be clicked mid-interview.
+        if (mapMarker != null)
+        {
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
+            yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
+        }
+
+        yield return Fade(1f, 0f, 0.4f);
+        if (valeInterviewBackdrop != null)
+            displayImage.texture = valeInterviewBackdrop;
+        yield return Fade(0f, 1f, 0.4f);
+
+        // The manager speaks Vale's arrival line first, then shows the
+        // same non-linear Question Box used for Mrs O'Rourke.
+        interrogationManager.BeginVale();
+        while (interrogationManager.IsActive)
+            yield return null;
+
+        // Act 3 complete -> Act 4 (Edmund's Office) is unlocked.
+        ProgressionState.act3_vale_interviewed = true;
+        ProgressionState.act4_office_unlocked = true;
+        if (!GameInventory.Has("vale_interview_notes"))
+            GameInventory.Add("vale_interview_notes", "Vale Interview Notes");
+        valeInterviewOpened = false;
+
+        yield return ReturnToMapAfterInterview();
+    }
+
+    private IEnumerator ReturnToMapAfterInterview()
+    {
+        yield return Fade(1f, 0f, 0.4f);
+        if (postConversationMap != null)
+            displayImage.texture = postConversationMap;
+        yield return Fade(0f, 1f, 0.4f);
+        yield return RevealMapMarker();
+    }
+
+    /// <summary>Act 4: opens Edmund's Office from the city map.</summary>
+    public void OpenOffice()
+    {
+        if (!mapReached || office == null || office.IsOpen || displayImage == null)
+            return;
+        if (!ProgressionState.act3_vale_interviewed && !ProgressionState.act4_office_unlocked)
+            return;
+        StartCoroutine(OfficeRoutine());
+    }
+
+    private IEnumerator OfficeRoutine()
+    {
+        // Hide the map marker so its hotspots cannot be clicked while the
+        // office view is up.
+        if (mapMarker != null)
+        {
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
+            yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
+        }
+
+        office.Open();
+        while (office.IsOpen)
+            yield return null;
+
+        yield return RevealMapMarker();
+    }
+
+    /// <summary>Index of the room currently shown inside the house.</summary>
+    public int CurrentRoom { get { return currentRoom; } }
+
+    /// <summary>True while the player is exploring the house interior.</summary>
+    public bool HouseOpened { get { return houseOpened; } }
 
     /// <summary>Called by the house marker on the map. Enters the living room.</summary>
     public void OpenHouse()

@@ -28,16 +28,44 @@ public class InventoryToast : MonoBehaviour
 
     private void Show(string itemName)
     {
+        ShowText("Added to inventory: " + itemName);
+    }
+
+    /// <summary>Shows an arbitrary message through the same toast.</summary>
+    public void ShowMessage(string message)
+    {
+        ShowText(message);
+    }
+
+    /// <summary>Shows the front of a riddle, then its answer.</summary>
+    public void ShowRiddle(string front, string back)
+    {
         if (group == null || label == null)
             return;
         if (routine != null)
             StopCoroutine(routine);
-        routine = StartCoroutine(ShowRoutine(itemName));
+        routine = StartCoroutine(RiddleRoutine(front, back));
     }
 
-    private IEnumerator ShowRoutine(string itemName)
+    private void ShowText(string message)
     {
-        label.text = "Added to inventory: " + itemName;
+        if (group == null || label == null)
+            return;
+        if (routine != null)
+            StopCoroutine(routine);
+        routine = StartCoroutine(ShowRoutine(message, displayTime));
+    }
+
+    private IEnumerator RiddleRoutine(string front, string back)
+    {
+        yield return ShowRoutine(front, displayTime);
+        yield return ShowRoutine(back, displayTime);
+        routine = null;
+    }
+
+    private IEnumerator ShowRoutine(string message, float hold)
+    {
+        label.text = message;
         group.alpha = 0f;
 
         float elapsed = 0f;
@@ -48,7 +76,7 @@ public class InventoryToast : MonoBehaviour
             yield return null;
         }
 
-        yield return new WaitForSecondsRealtime(displayTime);
+        yield return new WaitForSecondsRealtime(hold);
 
         elapsed = 0f;
         while (elapsed < 0.4f)
@@ -58,6 +86,5 @@ public class InventoryToast : MonoBehaviour
             yield return null;
         }
         group.alpha = 0f;
-        routine = null;
     }
 }

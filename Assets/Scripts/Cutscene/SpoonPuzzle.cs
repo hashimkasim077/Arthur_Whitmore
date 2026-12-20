@@ -365,7 +365,7 @@ public class SpoonPuzzle : MonoBehaviour
     {
         if (!unlocked || collected) return;
         collected = true;
-        GameInventory.Add("cracked_piece", "Cracked Piece");
+        GameInventory.Add("cracked_piece_2", "Cracked Piece");
         if (pieceGroup != null)
         {
             pieceGroup.alpha = 0f;

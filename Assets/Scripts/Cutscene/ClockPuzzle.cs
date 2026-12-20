@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Interactive analog clock. Drag the hour and minute hands independently;
-/// setting exactly 8:15 opens the hidden box below and reveals a key.
+/// setting exactly 8:12 opens the hidden box below and reveals a key.
 /// </summary>
 public class ClockPuzzle : MonoBehaviour
 {
@@ -26,13 +26,13 @@ public class ClockPuzzle : MonoBehaviour
     public RectTransform minuteDragHandle;
     [Tooltip("Degrees between hour-hand steps (30 = one hour).")]
     public float hourStep = 30f;
-    [Tooltip("Degrees between minute-hand steps (30 = five minutes).")]
-    public float minuteStep = 30f;
+    [Tooltip("Degrees between minute-hand steps (6 = one minute).")]
+    public float minuteStep = 6f;
     public float followSpeed = 18f;
 
     [Header("Solution")]
     public int targetHour = 8;
-    public int targetMinute = 15;
+    public int targetMinute = 12;
 
     [Header("Box & Key")]
     public CanvasGroup boxGroup;
@@ -45,7 +45,7 @@ public class ClockPuzzle : MonoBehaviour
     public UnityEvent onKeyCollected = new UnityEvent();
 
     private int hour = 12;
-    private int minute = 0;
+    private int minute = 15;
     private float targetHourAngle;
     private float targetMinuteAngle;
     private float shownHourAngle;
@@ -55,6 +55,15 @@ public class ClockPuzzle : MonoBehaviour
     private bool visible;
     private bool puzzleOpen;
     private bool keyCollected;
+
+    /// <summary>Sentinel meaning "no pointer is holding this hand".</summary>
+    private const int NoPointer = int.MinValue;
+
+    // One drag claim per hand (never a shared bool): two pointers - two
+    // fingers on a touch screen or two separate mice - can hold the hour and
+    // minute hands at the same time without cancelling each other's drag.
+    private int hourPointerId = NoPointer;
+    private int minutePointerId = NoPointer;
 
     /// <summary>True once the box has been opened.</summary>
     public bool IsSolved { get { return solved; } }
@@ -77,6 +86,14 @@ public class ClockPuzzle : MonoBehaviour
         if (hourHand != null) hourHand.localRotation = Quaternion.Euler(0f, 0f, -shownHourAngle);
         if (minuteHand != null) minuteHand.localRotation = Quaternion.Euler(0f, 0f, -shownMinuteAngle);
 
+        // The invisible drag handles are separate objects, so rotate them to
+        // follow their hands. Otherwise the grab area stays stuck at 12
+        // o'clock while the visible hand moves away from it.
+        if (hourDragHandle != null)
+            hourDragHandle.localRotation = Quaternion.Euler(0f, 0f, -shownHourAngle);
+        if (minuteDragHandle != null)
+            minuteDragHandle.localRotation = Quaternion.Euler(0f, 0f, -shownMinuteAngle);
+
         float lidTarget = solved ? lidOpenAngle : 0f;
         lidAngle = Mathf.Lerp(lidAngle, lidTarget, t);
         if (boxLid != null) boxLid.localRotation = Quaternion.Euler(0f, 0f, lidAngle);
@@ -98,6 +115,13 @@ public class ClockPuzzle : MonoBehaviour
             puzzleOpen = false;
 
         bool showPuzzle = value && puzzleOpen;
+        if (!showPuzzle)
+        {
+            // Drop any pointer claims when the puzzle is hidden or closed so a
+            // stale id can never block a later drag.
+            hourPointerId = NoPointer;
+            minutePointerId = NoPointer;
+        }
         if (clockGroup != null)
         {
             clockGroup.alpha = showPuzzle ? 1f : 0f;
@@ -135,34 +159,67 @@ public class ClockPuzzle : MonoBehaviour
         SetVisible(visible);
     }
 
-    /// <summary>Restores 12:00 and closes the box.</summary>
+    /// <summary>Restores the default time 12:15 and closes the box.</summary>
     public void ResetClock()
     {
         hour = 12;
-        minute = 0;
+        minute = 15;
         targetHourAngle = 0f;
-        targetMinuteAngle = 0f;
+        targetMinuteAngle = 90f;
         shownHourAngle = 0f;
-        shownMinuteAngle = 0f;
+        shownMinuteAngle = 90f;
         solved = false;
         keyCollected = false;
         lidAngle = 0f;
         if (boxGroup != null) boxGroup.alpha = 0f;
         if (keyGroup != null) keyGroup.alpha = 0f;
-        if (hintText != null) hintText.text = "Set the clock to 8:15";
+        if (hintText != null) hintText.text = string.Empty;
         if (foundText != null) foundText.gameObject.SetActive(false);
         if (boxLid != null) boxLid.localRotation = Quaternion.identity;
     }
 
     public void BeginDrag(bool isHour, PointerEventData data)
     {
-        if (!visible || !puzzleOpen) return;
+        if (!visible || !puzzleOpen || data == null)
+            return;
+
+        // Claim this hand for the pressing pointer. A second pointer pressing
+        // the same hand is ignored so it can never steal or cancel the drag
+        // that is already in progress.
+        if (isHour)
+        {
+            if (hourPointerId != NoPointer && hourPointerId != data.pointerId)
+                return;
+            hourPointerId = data.pointerId;
+        }
+        else
+        {
+            if (minutePointerId != NoPointer && minutePointerId != data.pointerId)
+                return;
+            minutePointerId = data.pointerId;
+        }
+
         Drag(isHour, data);
     }
 
     public void Drag(bool isHour, PointerEventData data)
     {
-        if (!visible || !puzzleOpen) return;
+        if (!visible || !puzzleOpen || data == null)
+            return;
+
+        // Only the pointer that owns this hand may move it; events from any
+        // other pointer (hover, second finger, second mouse) are ignored.
+        if (isHour)
+        {
+            if (hourPointerId != data.pointerId)
+                return;
+        }
+        else
+        {
+            if (minutePointerId != data.pointerId)
+                return;
+        }
+
         Vector2 local;
         if (clockCenter == null) return;
         if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -190,8 +247,25 @@ public class ClockPuzzle : MonoBehaviour
         CheckSolution();
     }
 
-    public void EndDrag(bool isHour)
+    public void EndDrag(bool isHour, PointerEventData data)
     {
+        int id = data != null ? data.pointerId : NoPointer;
+
+        // Release only if this pointer owns the hand - releasing one hand must
+        // never stop the drag that the other pointer is still holding.
+        if (isHour)
+        {
+            if (hourPointerId != NoPointer && hourPointerId != id)
+                return;
+            hourPointerId = NoPointer;
+        }
+        else
+        {
+            if (minutePointerId != NoPointer && minutePointerId != id)
+                return;
+            minutePointerId = NoPointer;
+        }
+
         CheckSolution();
     }
 
@@ -217,6 +291,7 @@ public class ClockPuzzle : MonoBehaviour
         if (!solved || keyCollected)
             return;
         keyCollected = true;
+        GameInventory.Add("brass_key", "Brass Key");
         if (keyGroup != null) keyGroup.alpha = 0f;
         if (foundText != null) foundText.gameObject.SetActive(true);
         if (hintText != null) hintText.text = "Collected: Brass Key";

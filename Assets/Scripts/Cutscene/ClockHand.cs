@@ -22,6 +22,6 @@ public class ClockHand : MonoBehaviour, IPointerDownHandler, IDragHandler, IPoin
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (puzzle != null) puzzle.EndDrag(isHourHand);
+        if (puzzle != null) puzzle.EndDrag(isHourHand, eventData);
     }
 }

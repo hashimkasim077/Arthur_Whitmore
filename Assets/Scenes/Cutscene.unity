@@ -944,6 +944,8 @@ GameObject:
   m_Component:
   - component: {fileID: 183247257}
   - component: {fileID: 183247256}
+  - component: {fileID: 183247258}
+  - component: {fileID: 183247259}
   m_Layer: 0
   m_Name: CutsceneController
   m_TagString: Untagged
@@ -1045,6 +1047,8 @@ MonoBehaviour:
   navForwardLabel: {fileID: 1029047647}
   navBranchLabel: {fileID: 1909772662}
   postConversationDuration: 5
+  valeInterviewBackdrop: {fileID: 2800000, guid: a74118105d3115e4b8711f2340fdda20, type: 3}
+  office: {fileID: 183247259}
   displayDuration: 5
   fadeDuration: 1
   gameplaySceneName: SampleScene
@@ -1064,6 +1068,61 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &183247258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 183247255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3c9a2e5b8d4c1fa6e0d7b2c4f8a1e3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MysteryProgression
+  slideshow: {fileID: 183247256}
+  spoonPuzzle: {fileID: 344453913}
+  toast: {fileID: 1633747386}
+--- !u!114 &183247259
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 183247255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 680c7942104e1f14c9ff0cd34f309315, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EdmundOffice
+  officeBackdrop: {fileID: 2800000, guid: 4f4f25194e4fed149a7c7187b4b4a3e3, type: 3}
+  symbolTextures:
+  - {fileID: 2800000, guid: dc8f248c9b86a284fbab5ce46529dd8d, type: 3}
+  - {fileID: 2800000, guid: e672e650909651448882ff5817369e04, type: 3}
+  - {fileID: 2800000, guid: 6c46d972212c70b4cad18354c3368b07, type: 3}
+  - {fileID: 2800000, guid: 5476af50a7bba3b44b15ed499bd6cf86, type: 3}
+  tileTextures:
+  - {fileID: 2800000, guid: cc96c7a173b192b479ac5fd50544df89, type: 3}
+  - {fileID: 2800000, guid: 86d7ea8b0fc164e42a10f931f241928c, type: 3}
+  - {fileID: 2800000, guid: 64610dd55e2c1d94e92ebf0741392e9c, type: 3}
+  - {fileID: 2800000, guid: 52d1b3a194537c8438b0ebb9710e3aa3, type: 3}
+  - {fileID: 2800000, guid: b9a6ea9a02b0ad24e9ba283c1ee9e736, type: 3}
+  - {fileID: 2800000, guid: b2cdebc19bc1d3249813f629f4ea884d, type: 3}
+  - {fileID: 2800000, guid: 47fd3b7383c63524bb17902ffe9d9ef0, type: 3}
+  - {fileID: 2800000, guid: b288ea07e46ffaa4085b861bbda2d900, type: 3}
+  numpuzHotspotTexture: {fileID: 2800000, guid: 25b96297f87cab547aa1b1e4f052129c, type: 3}
+  ledgerDecoderTexture: {fileID: 2800000, guid: e86fbbe8097045f44b2ec1cc660fa2ef, type: 3}
+  safeTexture: {fileID: 2800000, guid: 1754a482aa4732848aecc554592b9368, type: 3}
+  affairNoteTexture: {fileID: 2800000, guid: 97d228d383582454eb103d8680d33df9, type: 3}
+  secretaryNotesTexture: {fileID: 2800000, guid: dd890c6934560ca43899dfce0359d7bd, type: 3}
+  secretaryPortraitTexture: {fileID: 2800000, guid: cf07074e8f7d06944bd3a59748659cc0, type: 3}
+  addressRecordTextures:
+  - {fileID: 2800000, guid: 6262e83fb2cc23b4d814241960628111, type: 3}
+  - {fileID: 2800000, guid: d0ad0adad9f5f1049bd4eb29f74e2619, type: 3}
+  - {fileID: 2800000, guid: 4d9d12887864a054f9319f5a344f7239, type: 3}
+  blackwoodAddressTexture: {fileID: 2800000, guid: ada8446ecbaf1f142ab51385c46c1890, type: 3}
+  interrogation: {fileID: 853774606}
+  toast: {fileID: 1633747386}
 --- !u!1 &186383156
 GameObject:
   m_ObjectHideFlags: 0
@@ -4852,10 +4911,10 @@ MonoBehaviour:
   hourDragHandle: {fileID: 1586183460}
   minuteDragHandle: {fileID: 1091037355}
   hourStep: 30
-  minuteStep: 30
+  minuteStep: 6
   followSpeed: 18
   targetHour: 8
-  targetMinute: 15
+  targetMinute: 12
   boxGroup: {fileID: 567079338}
   boxLid: {fileID: 592583318}
   lidOpenAngle: -105
@@ -5354,7 +5413,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Arrange the volumes from earliest to latest.
+  m_Text: Arrange the volumes from earliest to latest. The picture frame on the corridor wall holds the clue.
 --- !u!222 &831841506
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -5595,44 +5654,55 @@ MonoBehaviour:
     answer: He is a quiet, hardworking and generally kind man, though he can be rather secretive at times.
   - question: How old is your husband, and what is his occupation?
     answer: He is forty-two years old and works as a businessman.
-  - question: Has he ever disappeared without warning before?
-    answer: No, he has never disappeared like this before. He has always returned home.
-  - question: Have you noticed any unusual behaviour from him recently?
-    answer: Yes, he had become nervous and distracted. He often seemed lost in thought.
-  - question: You mentioned Tuesday morning. At precisely what hour did he leave?
-    answer: He left at approximately nine o'clock in the morning.
-  - question: Where was this business meeting supposed to take place?
-    answer: It was supposed to take place at a private office near the town centre.
-  - question: Did he tell you whom he intended to meet?
-    answer: No, he did not mention the person's name.
-  - question: Was he carrying anything unusual when he left?
-    answer: He carried his usual leather briefcase and a small black notebook.
-  - question: Did he take his usual belongings, or did he leave something important behind?
-    answer: He took his coat, hat and pocket watch but strangely left his favourite walking stick behind.
-  - question: Did your husband have any enemies, madam?
-    answer: He was not a man who made enemies easily, but he had disagreements with some business associates.
-  - question: Was he involved in any disputes or disagreements recently?
-    answer: Yes, he had a serious disagreement over money with a business partner.
-  - question: Did anyone threaten him, directly or otherwise?
-    answer: I cannot say for certain, but he once told me that someone had been watching him.
-  - question: Was there anyone he particularly feared?
-    answer: He seemed uncomfortable whenever the name Mr. Blackwood was mentioned.
-  - question: Forgive my bluntness, Mrs O'Rourke, but were relations between you and your husband cordial?
-    answer: Yes, our marriage was generally happy, although recently he had become distant and withdrawn.
-  - question: Did you quarrel before his departure?
-    answer: Yes, we had a small disagreement the evening before he left because he refused to tell me where he was going.
-  - question: Was there anything troubling him lately?
-    answer: Yes, he appeared deeply troubled by something, but he never explained what it was.
-  - question: Did he receive any strange letters or visitors in the days before he vanished?
-    answer: Yes, he received a strange letter two days before his disappearance and immediately burned it in the fireplace.
-  - question: You said something peculiar occurred. What exactly do you mean?
-    answer: I found his study in complete disorder the following morning. His papers were scattered everywhere.
+  - question: When was Edmund last seen?
+    answer: He was last seen leaving our home on Tuesday morning; he never returned.
+  - question: Where did he say he was going?
+    answer: He said it was a routine business matter, a meeting with Jonathan Vale.
+  - question: Did he have any enemies or disputes?
+    answer: No, he had no enemies, and his business seemed peaceful.
+  - question: Did he seem distant or secretive lately?
+    answer: No, he was simply busy and distracted with work; there was no secretiveness.
+  - question: Were there any other women, or the possibility of an affair?
+    answer: I was shocked and hurt to be asked, but I firmly deny any affair. I know nothing of it.
+  - question: Has he ever mentioned the Blackwoods (Evelyn or Thomas)?
+    answer: I barely know the Blackwoods; they are distant acquaintances, neighbors at most.
+  - question: What was he wearing or carrying?
+    answer: He was dressed in Victorian attire; his coat, hat, pocket watch, ledger and keys.
+  - question: Did anyone visit the house recently?
+    answer: Mrs. Abigail Crane might have noticed some street activity, but nothing unusual inside the house.
+  - question: Why didn't you come sooner?
+    answer: I thought he stayed late working, so I waited overnight before coming to see you.
+  - question: Permission to search the house?
+    answer: You may search; I grant you access to O'Rourke's House map.
+  - question: What is your morning routine like?
+    answer: Each morning I see to the house; tea, the fire, and letters from the post.
+  - question: Did you have any trouble with the servants?
+    answer: No, the servants were kind and kept everything in order.
+  - question: Did you and your husband ever quarrel?
+    answer: No, our relations were cordial; we had no quarrels.
+  - question: Did he leave anything important behind?
+    answer: No, everything was in its place; he left as he usually did.
+  - question: Did he receive any strange letters or visitors?
+    answer: No, nothing unusual; I saw no visitors and no strange letters.
   - question: Did you discover anything missing from your home?
-    answer: Yes, his small silver key, which he usually kept in his desk drawer, was missing.
+    answer: No, nothing was missing from our home.
+  - question: What was your marriage like over the years?
+    answer: It was a long and ordinary marriage; nothing unusual.
+  - question: Was there anything troubling him lately?
+    answer: He seemed busy with work, though I did not know of anything troubling him.
   - question: Has anyone contacted you since his disappearance?
-    answer: No one has contacted me directly, but I noticed a strange man standing outside our house twice.
-  - question: Have you received any letters, telegrams, or messages concerning your husband?
-    answer: 'Yes, yesterday I received an unsigned letter containing the words: ''Your husband knows too much. Do not look for him.'''
+    answer: No, no one has contacted me.
+  valeWitness: {fileID: 11400000, guid: 198fe7e14167f244586f6c82661ab685, type: 2}
+  valeOpeningLine: "Inspector, I'm Jonathan Vale. Please sit \u2014 I imagine you have questions."
+  valeExitLabel: That will be all, Mr. Vale.
+  valeQuestions: []
+  secretaryWitness: {fileID: 11400000, guid: 92efd144a10e6a34fbf464be7edf839d, type: 2}
+  secretaryOpeningLine: Mr. Ashcombe's office. How may I help you, Inspector?
+  secretaryExitLabel: That will be all, miss.
+  secretaryQuestions: []
+  onSecretaryComplete:
+    m_PersistentCalls:
+      m_Calls: []
   optionsPanel: {fileID: 654204800}
   optionsGroup: {fileID: 654204802}
   optionsGrid: {fileID: 654204801}
@@ -6418,7 +6488,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Set the clock to 8:15
+  m_Text: 
 --- !u!222 &1009943340
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -7170,8 +7240,8 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 70, y: 180}
-  m_Pivot: {x: 0.5, y: 0}
+  m_SizeDelta: {x: 120, y: 110}
+  m_Pivot: {x: 0.5, y: -0.5454545}
 --- !u!114 &1091037357
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10031,7 +10101,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 80, y: 130}
+  m_SizeDelta: {x: 80, y: 125}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1586183462
 MonoBehaviour:

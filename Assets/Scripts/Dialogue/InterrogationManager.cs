@@ -40,6 +40,23 @@ public class InterrogationManager : MonoBehaviour
     [Header("Questions")]
     public List<QuestionEntry> questions = new List<QuestionEntry>();
 
+    [Header("Act 3 - Jonathan Vale")]
+    public DialogueCharacter valeWitness;
+    [TextArea(2, 5)]
+    public string valeOpeningLine = "Inspector, I'm Jonathan Vale. Please sit — I imagine you have questions.";
+    [Tooltip("Text on the button that ends the Vale interview.")]
+    public string valeExitLabel = "That will be all, Mr. Vale.";
+    public List<QuestionEntry> valeQuestions = new List<QuestionEntry>();
+
+    [Header("Act 4 - Secretary")]
+    public DialogueCharacter secretaryWitness;
+    [TextArea(2, 5)]
+    public string secretaryOpeningLine = "Mr. Ashcombe's office. How may I help you, Inspector?";
+    [Tooltip("Text on the button that ends the secretary interview.")]
+    public string secretaryExitLabel = "That will be all, miss.";
+    public List<QuestionEntry> secretaryQuestions = new List<QuestionEntry>();
+    public UnityEvent onSecretaryComplete = new UnityEvent();
+
     [Header("Options UI")]
     public GameObject optionsPanel;
     public CanvasGroup optionsGroup;
@@ -65,12 +82,29 @@ public class InterrogationManager : MonoBehaviour
     private Coroutine fadeRoutine;
     private readonly List<Button> generatedButtons = new List<Button>();
 
+    // The same Question Box serves both interviews. These hold the data set
+    // selected for the interview currently in progress.
+    private bool valeMode;
+    private bool secretaryMode;
+    private List<QuestionEntry> activeQuestions;
+    private DialogueCharacter activeWitness;
+    private string activeOpeningLine;
+    private string activeExitLabel;
+
     /// <summary>True while the interview is running.</summary>
     public bool IsActive { get { return active; } }
+
+    /// <summary>True while the Act 3 Jonathan Vale interview is running.</summary>
+    public bool IsValeInterview { get { return valeMode && active; } }
+
+    /// <summary>True while the Act 4 secretary interview is running.</summary>
+    public bool IsSecretaryInterview { get { return secretaryMode && active; } }
 
     private void Awake()
     {
         EnsureDefaultQuestions();
+        EnsureValeQuestions();
+        EnsureSecretaryQuestions();
         EnsureInputModule();
         EnsureScrollView();
     }
@@ -87,49 +121,49 @@ public class InterrogationManager : MonoBehaviour
         {
             "First, madam, tell me about your husband. What sort of man is Edmund O'Rourke?",
             "How old is your husband, and what is his occupation?",
-            "Has he ever disappeared without warning before?",
-            "Have you noticed any unusual behaviour from him recently?",
-            "You mentioned Tuesday morning. At precisely what hour did he leave?",
-            "Where was this business meeting supposed to take place?",
-            "Did he tell you whom he intended to meet?",
-            "Was he carrying anything unusual when he left?",
-            "Did he take his usual belongings, or did he leave something important behind?",
-            "Did your husband have any enemies, madam?",
-            "Was he involved in any disputes or disagreements recently?",
-            "Did anyone threaten him, directly or otherwise?",
-            "Was there anyone he particularly feared?",
-            "Forgive my bluntness, Mrs O'Rourke, but were relations between you and your husband cordial?",
-            "Did you quarrel before his departure?",
-            "Was there anything troubling him lately?",
-            "Did he receive any strange letters or visitors in the days before he vanished?",
-            "You said something peculiar occurred. What exactly do you mean?",
+            "When was Edmund last seen?",
+            "Where did he say he was going?",
+            "Did he have any enemies or disputes?",
+            "Did he seem distant or secretive lately?",
+            "Were there any other women, or the possibility of an affair?",
+            "Has he ever mentioned the Blackwoods (Evelyn or Thomas)?",
+            "What was he wearing or carrying?",
+            "Did anyone visit the house recently?",
+            "Why didn't you come sooner?",
+            "Permission to search the house?",
+            "What is your morning routine like?",
+            "Did you have any trouble with the servants?",
+            "Did you and your husband ever quarrel?",
+            "Did he leave anything important behind?",
+            "Did he receive any strange letters or visitors?",
             "Did you discover anything missing from your home?",
-            "Has anyone contacted you since his disappearance?",
-            "Have you received any letters, telegrams, or messages concerning your husband?"
+            "What was your marriage like over the years?",
+            "Was there anything troubling him lately?",
+            "Has anyone contacted you since his disappearance?"
         };
         string[] a =
         {
             "He is a quiet, hardworking and generally kind man, though he can be rather secretive at times.",
             "He is forty-two years old and works as a businessman.",
-            "No, he has never disappeared like this before. He has always returned home.",
-            "Yes, he had become nervous and distracted. He often seemed lost in thought.",
-            "He left at approximately nine o'clock in the morning.",
-            "It was supposed to take place at a private office near the town centre.",
-            "No, he did not mention the person's name.",
-            "He carried his usual leather briefcase and a small black notebook.",
-            "He took his coat, hat and pocket watch but strangely left his favourite walking stick behind.",
-            "He was not a man who made enemies easily, but he had disagreements with some business associates.",
-            "Yes, he had a serious disagreement over money with a business partner.",
-            "I cannot say for certain, but he once told me that someone had been watching him.",
-            "He seemed uncomfortable whenever the name Mr. Blackwood was mentioned.",
-            "Yes, our marriage was generally happy, although recently he had become distant and withdrawn.",
-            "Yes, we had a small disagreement the evening before he left because he refused to tell me where he was going.",
-            "Yes, he appeared deeply troubled by something, but he never explained what it was.",
-            "Yes, he received a strange letter two days before his disappearance and immediately burned it in the fireplace.",
-            "I found his study in complete disorder the following morning. His papers were scattered everywhere.",
-            "Yes, his small silver key, which he usually kept in his desk drawer, was missing.",
-            "No one has contacted me directly, but I noticed a strange man standing outside our house twice.",
-            "Yes, yesterday I received an unsigned letter containing the words: 'Your husband knows too much. Do not look for him.'"
+            "He was last seen leaving our home on Tuesday morning; he never returned.",
+            "He said it was a routine business matter, a meeting with Jonathan Vale.",
+            "No, he had no enemies, and his business seemed peaceful.",
+            "No, he was simply busy and distracted with work; there was no secretiveness.",
+            "I was shocked and hurt to be asked, but I firmly deny any affair. I know nothing of it.",
+            "I barely know the Blackwoods; they are distant acquaintances, neighbors at most.",
+            "He was dressed in Victorian attire; his coat, hat, pocket watch, ledger and keys.",
+            "Mrs. Abigail Crane might have noticed some street activity, but nothing unusual inside the house.",
+            "I thought he stayed late working, so I waited overnight before coming to see you.",
+            "You may search; I grant you access to O'Rourke's House map.",
+            "Each morning I see to the house; tea, the fire, and letters from the post.",
+            "No, the servants were kind and kept everything in order.",
+            "No, our relations were cordial; we had no quarrels.",
+            "No, everything was in its place; he left as he usually did.",
+            "No, nothing unusual; I saw no visitors and no strange letters.",
+            "No, nothing was missing from our home.",
+            "It was a long and ordinary marriage; nothing unusual.",
+            "He seemed busy with work, though I did not know of anything troubling him.",
+            "No, no one has contacted me."
         };
 
         questions = new List<QuestionEntry>();
@@ -139,6 +173,89 @@ public class InterrogationManager : MonoBehaviour
             entry.question = q[i];
             entry.answer = a[i];
             questions.Add(entry);
+        }
+    }
+
+    /// <summary>
+    /// Act 3 data: five lead questions, three character questions and the
+    /// wrap-up label. Kept in code, like the original O'Rourke question set,
+    /// so it needs no serialized question list in the scene.
+    /// </summary>
+    private void EnsureValeQuestions()
+    {
+        if (valeQuestions != null && valeQuestions.Count > 0)
+            return;
+
+        string[] q =
+        {
+            "Did Edmund meet you on the evening he disappeared?",
+            "Any recent arguments or financial disputes?",
+            "Did you notice anything unusual about Edmund's behavior?",
+            "Do you know anything about an affair or personal troubles?",
+            "May I search your residence?",
+            "How long have you and Edmund been partners?",
+            "How would you describe the company's reputation?",
+            "What is your usual routine at the office?"
+        };
+        string[] a =
+        {
+            "I can't confirm any final meeting, Inspector. Whatever business we had was settled days ago and quite routine.",
+            "No. Our business is steady and our partnership has never been quarrelsome. You may ask anyone at the firm.",
+            "He seemed distracted of late — preoccupied with some private matter. He did not confide in me.",
+            "I know nothing of any affair or personal trouble. Edmund kept such matters entirely to himself.",
+            "Without a warrant, Inspector? I think not. My private quarters are not open to speculation.",
+            "Nearly twenty years. We built the firm together, from two rooms and a ledger.",
+            "Impeccable, Inspector. Our word has always been our bond.",
+            "Tea at seven, letters by eight, the accounts before noon. Tuesday was no different."
+        };
+
+        valeQuestions = new List<QuestionEntry>();
+        for (int i = 0; i < q.Length; i++)
+        {
+            QuestionEntry entry = new QuestionEntry();
+            entry.question = q[i];
+            entry.answer = a[i];
+            valeQuestions.Add(entry);
+        }
+    }
+
+    /// <summary>
+    /// Act 4 data: the secretary's lead questions press on the Affair Note,
+    /// the office visitors and who Edmund met, plus routine fillers.
+    /// </summary>
+    private void EnsureSecretaryQuestions()
+    {
+        if (secretaryQuestions != null && secretaryQuestions.Count > 0)
+            return;
+
+        string[] q =
+        {
+            "I found a note in Edmund's safe. It mentions an affair.",
+            "Who visited Edmund here at the office?",
+            "Did Edmund meet anyone the night he vanished?",
+            "You're certain of the woman's name?",
+            "What exactly do you do here?",
+            "How long have you worked for Edmund?",
+            "Did he seem worried lately?"
+        };
+        string[] a =
+        {
+            "I... I'd rather not speak of it, Inspector. But yes - Edmund was seeing someone. Mrs. Evelyn Blackwood, I believe.",
+            "A veiled woman came by several times. She signed a delivery slip once: Evelyn Blackwood. Her husband Thomas called for her, too.",
+            "He left early that evening, saying he had an appointment. A Blackwood carriage was waiting at the kerb.",
+            "Quite certain. She signed for a parcel in her own hand - Evelyn Blackwood.",
+            "I keep the ledgers, answer the letters and type the correspondence. Nothing more.",
+            "Eleven years, Inspector. Since before Mr. Ashcombe took the lease.",
+            "Preoccupied, perhaps. He would stare at the post, then lock himself in with the safe."
+        };
+
+        secretaryQuestions = new List<QuestionEntry>();
+        for (int i = 0; i < q.Length; i++)
+        {
+            QuestionEntry entry = new QuestionEntry();
+            entry.question = q[i];
+            entry.answer = a[i];
+            secretaryQuestions.Add(entry);
         }
     }
 
@@ -153,9 +270,11 @@ public class InterrogationManager : MonoBehaviour
             UnityEngine.Object.FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>();
         if (es == null)
         {
-            new GameObject("EventSystem",
+            var created = new GameObject("EventSystem",
                 typeof(UnityEngine.EventSystems.EventSystem),
                 typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+            created.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().pointerBehavior =
+                UnityEngine.InputSystem.UI.UIPointerBehavior.AllPointersAsIs;
             return;
         }
 
@@ -169,6 +288,12 @@ public class InterrogationManager : MonoBehaviour
 
         if (es.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>() == null)
             es.gameObject.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+
+        // Give every pointing device its own pointer (instead of collapsing all
+        // mice into one shared pointer) so two mice - or a mouse plus touch -
+        // can drive two UI drag targets at the same time, e.g. the clock hands.
+        es.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().pointerBehavior =
+            UnityEngine.InputSystem.UI.UIPointerBehavior.AllPointersAsIs;
 #endif
     }
 
@@ -201,18 +326,9 @@ public class InterrogationManager : MonoBehaviour
         if (slot < 0)
             return;
 
-        int visible = -1;
-        for (int i = 0; i < questions.Count; i++)
-        {
-            if (asked[i])
-                continue;
-            visible++;
-            if (visible == slot)
-            {
-                Choose(i);
-                break;
-            }
-        }
+        // Options stay visible when asked, so the number on screen is index + 1.
+        if (slot < activeQuestions.Count && !asked[slot])
+            Choose(slot);
 #endif
     }
 
@@ -302,10 +418,38 @@ public class InterrogationManager : MonoBehaviour
         if (fadeRoutine != null) StopCoroutine(fadeRoutine);
     }
 
-    /// <summary>Starts (or restarts) the interview.</summary>
+    /// <summary>Starts (or restarts) the O'Rourke interview.</summary>
     public void Begin()
     {
+        PrepareInterview(0, questions, witness, openingLine, exitLabel);
+    }
+
+    /// <summary>Starts the Act 3 Jonathan Vale interview in the same Question Box.</summary>
+    public void BeginVale()
+    {
+        EnsureValeQuestions();
+        DialogueCharacter vale = valeWitness != null ? valeWitness : witness;
+        PrepareInterview(1, valeQuestions, vale, valeOpeningLine, valeExitLabel);
+    }
+
+    /// <summary>Starts the Act 4 secretary interview in the same Question Box.</summary>
+    public void BeginSecretary()
+    {
+        EnsureSecretaryQuestions();
+        DialogueCharacter secretary = secretaryWitness != null ? secretaryWitness : witness;
+        PrepareInterview(2, secretaryQuestions, secretary, secretaryOpeningLine, secretaryExitLabel);
+    }
+
+    private void PrepareInterview(int kind, List<QuestionEntry> data,
+        DialogueCharacter speaker, string opening, string exitText)
+    {
         if (sequence != null) StopCoroutine(sequence);
+        valeMode = kind == 1;
+        secretaryMode = kind == 2;
+        activeQuestions = data != null ? data : new List<QuestionEntry>();
+        activeWitness = speaker;
+        activeOpeningLine = opening;
+        activeExitLabel = exitText;
         sequence = StartCoroutine(RunInterview());
     }
 
@@ -313,10 +457,10 @@ public class InterrogationManager : MonoBehaviour
     {
         active = true;
         busy = false;
-        asked = new bool[questions.Count];
+        asked = new bool[activeQuestions.Count];
 
-        if (!string.IsNullOrEmpty(openingLine))
-            yield return PlayLine(witness, openingLine);
+        if (!string.IsNullOrEmpty(activeOpeningLine))
+            yield return PlayLine(activeWitness, activeOpeningLine);
 
         ShowOptions();
         while (active)
@@ -327,6 +471,8 @@ public class InterrogationManager : MonoBehaviour
         sequence = null;
         if (onInterrogationComplete != null)
             onInterrogationComplete.Invoke();
+        if (secretaryMode && onSecretaryComplete != null)
+            onSecretaryComplete.Invoke();
     }
 
     private IEnumerator PlayLine(DialogueCharacter speaker, string text)
@@ -357,10 +503,8 @@ public class InterrogationManager : MonoBehaviour
     {
         ClearButtons();
 
-        for (int i = 0; i < questions.Count; i++)
+        for (int i = 0; i < activeQuestions.Count; i++)
         {
-            if (asked[i])
-                continue;
             CreateOption(i);
         }
 
@@ -382,7 +526,7 @@ public class InterrogationManager : MonoBehaviour
         {
             Text label = exitButton.GetComponentInChildren<Text>();
             if (label != null)
-                label.text = exitLabel;
+                label.text = activeExitLabel;
         }
 
         FadeOptions(1f);
@@ -409,8 +553,18 @@ public class InterrogationManager : MonoBehaviour
         {
             label.font = optionFont;
             label.color = optionTextColor;
-            label.text = (index + 1).ToString("00") + "   " + questions[index].question;
+            label.text = (index + 1).ToString("00") + "   " + activeQuestions[index].question;
+            if (asked[index])
+            {
+                // Already-asked questions stay visible but are dimmed and
+                // marked as asked so the player can see the full set.
+                label.color = new Color(0.5f, 0.5f, 0.5f, 1f);
+                label.text += " (asked)";
+            }
         }
+
+        if (asked[index])
+            button.interactable = false;
 
         int chosen = index;
         button.onClick.RemoveAllListeners();
@@ -431,7 +585,7 @@ public class InterrogationManager : MonoBehaviour
     /// <summary>Called by an option button.</summary>
     public void Choose(int index)
     {
-        if (!active || busy || index < 0 || index >= questions.Count || asked[index])
+        if (!active || busy || index < 0 || index >= activeQuestions.Count || asked[index])
             return;
         StartCoroutine(AskAndAnswer(index));
     }
@@ -443,8 +597,8 @@ public class InterrogationManager : MonoBehaviour
         HideOptions();
         yield return new WaitForSecondsRealtime(0.2f);
 
-        yield return PlayLine(detective, questions[index].question);
-        yield return PlayLine(witness, questions[index].answer);
+        yield return PlayLine(detective, activeQuestions[index].question);
+        yield return PlayLine(activeWitness, activeQuestions[index].answer);
 
         busy = false;
         if (!active)
