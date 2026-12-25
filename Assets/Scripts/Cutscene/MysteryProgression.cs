@@ -12,12 +12,42 @@ public static class ProgressionState
     public static bool act4_office_unlocked;
     public static bool act4_sliding_solved;
     public static bool act4_cipher_solved;
-    public static bool act4_affair_note_found;
+    public static bool affair_note_found;
     public static bool secretary_evelyn_revealed;
-    public static bool act4_blackwood_address_found;
+    public static bool evelyn_address_found;
     public static bool act4_office_complete;
+
+    // Legacy Act 4 names kept as aliases so both the old and new state
+    // properties always describe the same fact.
+    public static bool act4_affair_note_found
+    {
+        get { return affair_note_found; }
+        set { affair_note_found = value; }
+    }
+
+    public static bool act4_blackwood_address_found
+    {
+        get { return evelyn_address_found; }
+        set { evelyn_address_found = value; }
+    }
     public static bool act4_blackwood_house_unlocked;
     public static bool blackwood_map_available;
+    public static bool act4_locker_opened;
+    public static bool act4_cabinet_key_found;
+    public static bool act4_drawer_key_found;
+    public static bool act4_top_drawer_unlocked;
+    public static bool act5_blackwood_visited;
+    public static bool act6_vale_revisit_unlocked;
+    public static bool act6_vale_revisited;
+    public static bool act7_blackwood_visit2_unlocked;
+    public static bool act7_pipe_puzzle_solved;
+    public static bool blackwood_lockpick_found;
+    public static bool act7_front_door_unlocked;
+    public static bool act7_storeroom_unlocked;
+    public static bool act7_water_reveal_active;
+    public static bool blackwood_weapon_found;
+    public static bool blackwood_body_found;
+    public static bool act7_investigation_complete;
     public static bool bedroom_frame_locker_discovered;
     public static bool bedroom_frame_locker_unlocked;
     public static bool bedroom_drawer_unlocked;
@@ -30,12 +60,28 @@ public static class ProgressionState
         act4_office_unlocked = false;
         act4_sliding_solved = false;
         act4_cipher_solved = false;
-        act4_affair_note_found = false;
+        affair_note_found = false;
         secretary_evelyn_revealed = false;
-        act4_blackwood_address_found = false;
+        evelyn_address_found = false;
         act4_office_complete = false;
         act4_blackwood_house_unlocked = false;
         blackwood_map_available = false;
+        act4_locker_opened = false;
+        act4_cabinet_key_found = false;
+        act4_drawer_key_found = false;
+        act4_top_drawer_unlocked = false;
+        act5_blackwood_visited = false;
+        act6_vale_revisit_unlocked = false;
+        act6_vale_revisited = false;
+        act7_blackwood_visit2_unlocked = false;
+        act7_pipe_puzzle_solved = false;
+        blackwood_lockpick_found = false;
+        act7_front_door_unlocked = false;
+        act7_storeroom_unlocked = false;
+        act7_water_reveal_active = false;
+        blackwood_weapon_found = false;
+        blackwood_body_found = false;
+        act7_investigation_complete = false;
         bedroom_frame_locker_discovered = false;
         bedroom_frame_locker_unlocked = false;
         bedroom_drawer_unlocked = false;
@@ -334,11 +380,11 @@ public class MysteryProgression : MonoBehaviour
         WireButton(blackwoodMarker, OnBlackwoodMarkerClicked);
     }
 
-    /// <summary>Builds a clickable text label on the city map.</summary>
+    /// <summary>Builds a clickable map marker: dark backing plate + label (like the house marker).</summary>
     private GameObject CreateMapLabel(Transform parent, string name, string text, Vector2 anchor)
     {
         GameObject marker = new GameObject(name,
-            typeof(RectTransform), typeof(CanvasRenderer), typeof(Button), typeof(Text));
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
         marker.transform.SetParent(parent, false);
 
         RectTransform rt = marker.GetComponent<RectTransform>();
@@ -346,21 +392,33 @@ public class MysteryProgression : MonoBehaviour
         rt.anchorMax = anchor;
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = Vector2.zero;
-        rt.sizeDelta = new Vector2(340f, 60f);
+        rt.sizeDelta = new Vector2(360f, 64f);
 
-        Text label = marker.GetComponent<Text>();
-        label.text = text;
-        label.font = uiFont;
-        label.fontSize = 26;
-        label.alignment = TextAnchor.MiddleCenter;
-        label.color = new Color(0.86f, 0.78f, 0.55f, 1f);
-        // The text itself is the button's raycast target; no extra Image is
-        // needed (uGUI allows only one Graphic-like component here).
-        label.raycastTarget = true;
+        // Dark plate behind the label so the marker stays readable on the
+        // light parchment map texture (bare sand text was nearly invisible).
+        Image plate = marker.GetComponent<Image>();
+        plate.color = new Color(0.08f, 0.055f, 0.03f, 0.88f);
+        plate.raycastTarget = true;
 
         Button button = marker.GetComponent<Button>();
-        button.targetGraphic = label;
+        button.targetGraphic = plate;
         button.transition = Selectable.Transition.None;
+
+        GameObject labelGO = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        labelGO.transform.SetParent(marker.transform, false);
+        RectTransform labelRT = labelGO.GetComponent<RectTransform>();
+        labelRT.anchorMin = Vector2.zero;
+        labelRT.anchorMax = Vector2.one;
+        labelRT.offsetMin = Vector2.zero;
+        labelRT.offsetMax = Vector2.zero;
+
+        Text label = labelGO.GetComponent<Text>();
+        label.text = text;
+        label.font = uiFont;
+        label.fontSize = 28;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color(0.95f, 0.87f, 0.62f, 1f);
+        label.raycastTarget = false;
 
         marker.SetActive(false);
         return marker;
@@ -368,7 +426,11 @@ public class MysteryProgression : MonoBehaviour
 
     private void OnValeMarkerClicked()
     {
-        if (slideshow != null)
+        if (slideshow == null)
+            return;
+        if (ProgressionState.act6_vale_revisit_unlocked)
+            slideshow.OpenValeReturnInterview();
+        else
             slideshow.OpenValeInterview();
     }
 
@@ -391,13 +453,42 @@ public class MysteryProgression : MonoBehaviour
 
     private void OnBlackwoodMarkerClicked()
     {
-        ShowMessage("The Blackwood residence. Not yet - the case isn't ready.");
+        if (slideshow == null)
+            return;
+
+        if (ProgressionState.act7_investigation_complete)
+        {
+            ShowMessage("Evidence secured. Ready for final cutscene.");
+            return;
+        }
+        if (!ProgressionState.act5_blackwood_visited)
+        {
+            if (ProgressionState.act4_blackwood_address_found)
+                slideshow.OpenEvelynInterview();
+            return;
+        }
+        if (ProgressionState.act7_blackwood_visit2_unlocked)
+        {
+            slideshow.OpenBlackwoodHouse();
+            return;
+        }
+        ShowMessage("Mrs. Blackwood has turned me away for now. Vale first.");
     }
 
     private void RefreshValeMarker()
     {
         bool mapVisible = mapMarkerGroup == null || mapMarkerGroup.alpha > 0.01f;
-        bool viewClosed = slideshow == null || (!slideshow.IsValeInterviewOpen && !slideshow.IsOfficeOpen);
+        // Fallback: once the map texture is actually on screen and no view is
+        // open, markers belong visible even if the marker-group fade stalled.
+        if (!mapVisible && slideshow != null && slideshow.MapReached && !slideshow.HouseOpened &&
+            slideshow.displayImage != null && slideshow.postConversationMap != null &&
+            slideshow.displayImage.texture == slideshow.postConversationMap)
+            mapVisible = true;
+        bool viewClosed = slideshow == null ||
+            (!slideshow.IsValeInterviewOpen && !slideshow.IsOfficeOpen &&
+             !slideshow.IsOfficeChoiceOpen && !slideshow.IsSecretaryInterviewOpen &&
+             !slideshow.IsEvelynInterviewOpen && !slideshow.IsValeReturnOpen &&
+             !slideshow.IsBlackwoodHouseOpen);
         if (valeMarker != null)
         {
             bool show = ProgressionState.act2_vale_lead_found && mapVisible && viewClosed;

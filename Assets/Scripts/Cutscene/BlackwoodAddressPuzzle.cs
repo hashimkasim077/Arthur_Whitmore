@@ -16,7 +16,7 @@ public class BlackwoodAddressPuzzle : MonoBehaviour
     public Texture2D blackwoodAddressTexture;
     public UnityEvent onSolved = new UnityEvent();
 
-    public bool IsSolved { get { return ProgressionState.act4_blackwood_address_found; } }
+    public bool IsSolved { get { return ProgressionState.evelyn_address_found; } }
 
     /// <summary>Called by one of the candidate address buttons.</summary>
     public void Select(string address)
@@ -34,10 +34,11 @@ public class BlackwoodAddressPuzzle : MonoBehaviour
             return;
         }
 
-        ProgressionState.act4_blackwood_address_found = true;
+        ProgressionState.evelyn_address_found = true;
         ProgressionState.act4_office_complete = true;
         CaseState.blackwoodHouseUnlocked = true;
         ProgressionState.act4_blackwood_house_unlocked = true;
+        ProgressionState.blackwood_map_available = true;
         GameInventory.Add("blackwood_address", "Blackwood Address", blackwoodAddressTexture);
         if (feedback != null) feedback.text = "The records agree: Evelyn & Thomas Blackwood, 27 Camden Road.";
         if (onSolved != null) onSolved.Invoke();

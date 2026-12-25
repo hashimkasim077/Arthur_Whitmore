@@ -946,6 +946,7 @@ GameObject:
   - component: {fileID: 183247256}
   - component: {fileID: 183247258}
   - component: {fileID: 183247259}
+  - component: {fileID: 183247260}
   m_Layer: 0
   m_Name: CutsceneController
   m_TagString: Untagged
@@ -1049,6 +1050,8 @@ MonoBehaviour:
   postConversationDuration: 5
   valeInterviewBackdrop: {fileID: 2800000, guid: a74118105d3115e4b8711f2340fdda20, type: 3}
   office: {fileID: 183247259}
+  evelynInterviewBackdrop: {fileID: 2800000, guid: 9549e9fb8893be74097761c30e72d634, type: 3}
+  blackwoodHouse: {fileID: 183247260}
   displayDuration: 5
   fadeDuration: 1
   gameplaySceneName: SampleScene
@@ -1095,7 +1098,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 680c7942104e1f14c9ff0cd34f309315, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EdmundOffice
-  officeBackdrop: {fileID: 2800000, guid: 4f4f25194e4fed149a7c7187b4b4a3e3, type: 3}
+  officeBackdrop: {fileID: 2800000, guid: 02093a41d64c51f44851a4f2628b4278, type: 3}
   symbolTextures:
   - {fileID: 2800000, guid: dc8f248c9b86a284fbab5ce46529dd8d, type: 3}
   - {fileID: 2800000, guid: e672e650909651448882ff5817369e04, type: 3}
@@ -1121,7 +1124,51 @@ MonoBehaviour:
   - {fileID: 2800000, guid: d0ad0adad9f5f1049bd4eb29f74e2619, type: 3}
   - {fileID: 2800000, guid: 4d9d12887864a054f9319f5a344f7239, type: 3}
   blackwoodAddressTexture: {fileID: 2800000, guid: ada8446ecbaf1f142ab51385c46c1890, type: 3}
+  cabinetFrontTexture: {fileID: 2800000, guid: 30009db8a8819fe43903d17532edb838, type: 3}
+  drawerEmptyTexture: {fileID: 2800000, guid: 19a38cb3ec8cde8449a3fca30c79f7ca, type: 3}
+  drawerFilesTexture: {fileID: 2800000, guid: e86fbbe8097045f44b2ec1cc660fa2ef, type: 3}
+  drawerHandleTexture: {fileID: 2800000, guid: 11d7cc6b5fd5b364b85e942d1c1ed37a, type: 3}
+  lockPlateTexture: {fileID: 2800000, guid: 11d7cc6b5fd5b364b85e942d1c1ed37a, type: 3}
+  cabinetKeyTexture: {fileID: 2800000, guid: aa8246c3325a10a4ab7f163e9e07b630, type: 3}
+  lockerDoorTexture: {fileID: 2800000, guid: 1754a482aa4732848aecc554592b9368, type: 3}
+  lockerInteriorTexture: {fileID: 2800000, guid: 19a38cb3ec8cde8449a3fca30c79f7ca, type: 3}
+  moneyTexture: {fileID: 2800000, guid: 793b2554c75049a46a144e5a194eae85, type: 3}
   interrogation: {fileID: 853774606}
+  toast: {fileID: 1633747386}
+--- !u!114 &183247260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 183247255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf0b5b06de236384f9609995eda6fd89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlackwoodHouse
+  exteriorTexture: {fileID: 2800000, guid: 2b4eb666e6fef0d4caeb4327a9455d77, type: 3}
+  kitchenTexture: {fileID: 2800000, guid: 7f4d9847ef25a3941ba4b14c527ca33a, type: 3}
+  storeRoomTexture: {fileID: 2800000, guid: f0874091ca21dbf488b29768ae690449, type: 3}
+  lockHintTexture: {fileID: 2800000, guid: 40aa74bc7ba3a734e966b7eb8d3af923, type: 3}
+  pinTexture: {fileID: 2800000, guid: 11d7cc6b5fd5b364b85e942d1c1ed37a, type: 3}
+  lockpickWireTexture: {fileID: 2800000, guid: 9cc9c1d9497f5934a8d9157e012b04ae, type: 3}
+  boltBarTexture: {fileID: 2800000, guid: 1e3fb151d9d49fe4089b22fa95d863e4, type: 3}
+  storeDoorTexture: {fileID: 2800000, guid: bef411ea3324e5344a89d7d1c738c8d7, type: 3}
+  pipeElbowTexture: {fileID: 2800000, guid: 512b8aee810f5b640b9231f891981d1e, type: 3}
+  pipeTeeTexture: {fileID: 2800000, guid: 3e910eac11de57a4e8850fa82b17cac3, type: 3}
+  pipeCrossTexture: {fileID: 2800000, guid: 40aa74bc7ba3a734e966b7eb8d3af923, type: 3}
+  hidingSpotTexture: {fileID: 2800000, guid: ffb9d932403d6644fa2ffca87f5b3396, type: 3}
+  crowbarTexture: {fileID: 2800000, guid: 2e9c7bd9883ab6d46aec5ec8dcdf0d0c, type: 3}
+  hammerTexture: {fileID: 2800000, guid: c5e0a994eea69774e8849052f24a6e35, type: 3}
+  diggingTexture: {fileID: 2800000, guid: 1cafe9d1a79e34548adb201edcfb9d2d, type: 3}
+  tileIntactTexture: {fileID: 2800000, guid: 65cc6f15261fea740ae9b99784552dd5, type: 3}
+  tileCrackedTexture: {fileID: 2800000, guid: a36d70e6c1a1d454daa0b1690e78d06c, type: 3}
+  tileBrokenTexture: {fileID: 2800000, guid: 4badacc803bb8e343870859dbd6f62f6, type: 3}
+  soilTexture: {fileID: 2800000, guid: c5b77db80d507014a85bb3fe1d0f25f1, type: 3}
+  soilDiggingTexture: {fileID: 2800000, guid: 47c73f197d4c3e547a93cb3ed3be77c4, type: 3}
+  bodyTexture: {fileID: 2800000, guid: cb3cd12aeac14844bb2eb5e29636ee6d, type: 3}
+  doorTexture: {fileID: 2800000, guid: bef411ea3324e5344a89d7d1c738c8d7, type: 3}
   toast: {fileID: 1633747386}
 --- !u!1 &186383156
 GameObject:
@@ -5703,6 +5750,12 @@ MonoBehaviour:
   onSecretaryComplete:
     m_PersistentCalls:
       m_Calls: []
+  evelynWitness: {fileID: 11400000, guid: 4a80850638106fc468ac64e86bd947f5, type: 2}
+  evelynOpeningLine: Inspector. Forgive me if I keep this brief - my husband dislikes callers.
+  evelynExitLabel: That will be all, Mrs. Blackwood.
+  evelynQuestions: []
+  valeReturnOpeningLine: Inspector again. I hope this is quicker than the last time.
+  valeReturnQuestions: []
   optionsPanel: {fileID: 654204800}
   optionsGroup: {fileID: 654204802}
   optionsGrid: {fileID: 654204801}

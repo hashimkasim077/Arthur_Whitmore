@@ -54,8 +54,24 @@ public class InterrogationManager : MonoBehaviour
     public string secretaryOpeningLine = "Mr. Ashcombe's office. How may I help you, Inspector?";
     [Tooltip("Text on the button that ends the secretary interview.")]
     public string secretaryExitLabel = "That will be all, miss.";
+    [Tooltip("Baseline office/Edmund questions shown on the first visit.")]
     public List<QuestionEntry> secretaryQuestions = new List<QuestionEntry>();
+    [Tooltip("Affair/Evelyn Blackwood questions unlocked once the Affair Note is found.")]
+    public List<QuestionEntry> secretaryFollowUpQuestions = new List<QuestionEntry>();
     public UnityEvent onSecretaryComplete = new UnityEvent();
+
+    [Header("Act 5 - Evelyn Blackwood")]
+    public DialogueCharacter evelynWitness;
+    [TextArea(2, 5)]
+    public string evelynOpeningLine = "Inspector. Forgive me if I keep this brief - my husband dislikes callers.";
+    [Tooltip("Text on the button that ends the Evelyn Blackwood interview.")]
+    public string evelynExitLabel = "That will be all, Mrs. Blackwood.";
+    public List<QuestionEntry> evelynQuestions = new List<QuestionEntry>();
+
+    [Header("Act 6 - Jonathan Vale (return)")]
+    [TextArea(2, 5)]
+    public string valeReturnOpeningLine = "Inspector again. I hope this is quicker than the last time.";
+    public List<QuestionEntry> valeReturnQuestions = new List<QuestionEntry>();
 
     [Header("Options UI")]
     public GameObject optionsPanel;
@@ -86,6 +102,9 @@ public class InterrogationManager : MonoBehaviour
     // selected for the interview currently in progress.
     private bool valeMode;
     private bool secretaryMode;
+    private bool secretaryFollowUpActive;
+    private bool evelynMode;
+    private bool valeReturnMode;
     private List<QuestionEntry> activeQuestions;
     private DialogueCharacter activeWitness;
     private string activeOpeningLine;
@@ -100,11 +119,22 @@ public class InterrogationManager : MonoBehaviour
     /// <summary>True while the Act 4 secretary interview is running.</summary>
     public bool IsSecretaryInterview { get { return secretaryMode && active; } }
 
+    /// <summary>True while the secretary's post-note follow-up questions are included.</summary>
+    public bool IsSecretaryFollowUpActive { get { return secretaryMode && active && secretaryFollowUpActive; } }
+
+    /// <summary>True while the Act 5 Evelyn Blackwood interview is running.</summary>
+    public bool IsEvelynInterview { get { return evelynMode && active; } }
+
+    /// <summary>True while the Act 6 Jonathan Vale return interview is running.</summary>
+    public bool IsValeReturnInterview { get { return valeReturnMode && active; } }
+
     private void Awake()
     {
         EnsureDefaultQuestions();
         EnsureValeQuestions();
         EnsureSecretaryQuestions();
+        EnsureEvelynQuestions();
+        EnsureValeReturnQuestions();
         EnsureInputModule();
         EnsureScrollView();
     }
@@ -220,42 +250,144 @@ public class InterrogationManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Act 4 data: the secretary's lead questions press on the Affair Note,
-    /// the office visitors and who Edmund met, plus routine fillers.
+    /// Act 4 data: baseline office/Edmund questions are always available.
+    /// The affair/Evelyn Blackwood questions are added automatically once
+    /// the Affair Note has been found, starting on the next visit.
     /// </summary>
     private void EnsureSecretaryQuestions()
     {
-        if (secretaryQuestions != null && secretaryQuestions.Count > 0)
+        if (secretaryQuestions == null || secretaryQuestions.Count == 0)
+        {
+            string[] q =
+            {
+                "What exactly do you do here?",
+                "How long have you worked for Edmund?",
+                "Did he seem worried lately?",
+                "What sort of man is Edmund to work for?",
+                "Who else works in this office?"
+            };
+            string[] a =
+            {
+                "I keep the ledgers, answer the letters and type the correspondence. Nothing more.",
+                "Eleven years, Inspector. Since before Mr. Ashcombe took the lease.",
+                "Preoccupied, perhaps. He would stare at the post, then lock himself in with the safe.",
+                "Quiet and exacting. He kept his own counsel and expected the same of everyone here.",
+                "Only Mr. Vale and the clerks downstairs. Edmund kept this room to himself."
+            };
+
+            secretaryQuestions = new List<QuestionEntry>();
+            for (int i = 0; i < q.Length; i++)
+            {
+                QuestionEntry entry = new QuestionEntry();
+                entry.question = q[i];
+                entry.answer = a[i];
+                secretaryQuestions.Add(entry);
+            }
+        }
+
+        if (secretaryFollowUpQuestions == null)
+            secretaryFollowUpQuestions = new List<QuestionEntry>();
+
+        if (secretaryFollowUpQuestions.Count == 0)
+        {
+            string[] fq =
+            {
+                "I found a note in Edmund's office. It mentions an affair.",
+                "Did Evelyn Blackwood ever visit Edmund here at the office?",
+                "Did Edmund meet anyone the night he vanished?",
+                "You're certain the woman's name was Evelyn Blackwood?"
+            };
+            string[] fa =
+            {
+                "I... I'd rather not speak of it, Inspector. But yes - Edmund was seeing someone. Mrs. Evelyn Blackwood, I believe.",
+                "A veiled woman came by several times. She signed a delivery slip once: Evelyn Blackwood. Her husband Thomas called for her, too.",
+                "He left early that evening, saying he had an appointment. A Blackwood carriage was waiting at the kerb.",
+                "Quite certain. She signed for a parcel in her own hand - Evelyn Blackwood."
+            };
+
+            for (int i = 0; i < fq.Length; i++)
+            {
+                QuestionEntry entry = new QuestionEntry();
+                entry.question = fq[i];
+                entry.answer = fa[i];
+                secretaryFollowUpQuestions.Add(entry);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Act 5 data: Evelyn Blackwood deflects every lead question and turns
+    /// suspicion back toward Jonathan Vale. No investigation is offered.
+    /// </summary>
+    private void EnsureEvelynQuestions()
+    {
+        if (evelynQuestions != null && evelynQuestions.Count > 0)
             return;
 
         string[] q =
         {
-            "I found a note in Edmund's safe. It mentions an affair.",
-            "Who visited Edmund here at the office?",
-            "Did Edmund meet anyone the night he vanished?",
-            "You're certain of the woman's name?",
-            "What exactly do you do here?",
-            "How long have you worked for Edmund?",
-            "Did he seem worried lately?"
+            "Has Edmund been here?",
+            "Did you know him well?",
+            "Did he have enemies?",
+            "Were you seeing Edmund O'Rourke?",
+            "How long have you lived at this address?",
+            "Is your husband at home?"
         };
         string[] a =
         {
-            "I... I'd rather not speak of it, Inspector. But yes - Edmund was seeing someone. Mrs. Evelyn Blackwood, I believe.",
-            "A veiled woman came by several times. She signed a delivery slip once: Evelyn Blackwood. Her husband Thomas called for her, too.",
-            "He left early that evening, saying he had an appointment. A Blackwood carriage was waiting at the kerb.",
-            "Quite certain. She signed for a parcel in her own hand - Evelyn Blackwood.",
-            "I keep the ledgers, answer the letters and type the correspondence. Nothing more.",
-            "Eleven years, Inspector. Since before Mr. Ashcombe took the lease.",
-            "Preoccupied, perhaps. He would stare at the post, then lock himself in with the safe."
+            "Mr. O'Rourke? He called here once, weeks ago, on a matter of business. Not since - certainly not on the night he vanished.",
+            "As well as one knows a friend of my husband's business circle. No more than that, Inspector.",
+            "Enemies? Ask Mr. Vale about their partnership. Edmund complained to Thomas that the firm was being squeezed - by the very man he trusted most.",
+            "You go too far. Edmund was a business acquaintance. If anyone here had cause to resent him, it was not me.",
+            "The house has been in my husband's family for twenty years. We keep to ourselves.",
+            "Thomas is at his office. He keeps very long hours - longer than is healthy, I sometimes think."
         };
 
-        secretaryQuestions = new List<QuestionEntry>();
+        evelynQuestions = new List<QuestionEntry>();
         for (int i = 0; i < q.Length; i++)
         {
             QuestionEntry entry = new QuestionEntry();
             entry.question = q[i];
             entry.answer = a[i];
-            secretaryQuestions.Add(entry);
+            evelynQuestions.Add(entry);
+        }
+    }
+
+    /// <summary>
+    /// Act 6 data: Vale confronted with Evelyn's remarks. Still no search -
+    /// he refuses again, and the interview loops suspicion back to Act 7.
+    /// </summary>
+    private void EnsureValeReturnQuestions()
+    {
+        if (valeReturnQuestions != null && valeReturnQuestions.Count > 0)
+            return;
+
+        string[] q =
+        {
+            "Mrs. Blackwood speaks of a rivalry between you and Edmund.",
+            "What about your business disputes?",
+            "Where were you on Tuesday evening?",
+            "I demand to search your residence.",
+            "How is business faring?",
+            "Has anything changed at the office since Edmund vanished?"
+        };
+        string[] a =
+        {
+            "Evelyn Blackwood deflects beautifully, Inspector. Edmund and I disagreed like partners do - over ledgers, not blood.",
+            "Every firm has its disputes. Ours were settled in ink, in daylight, before witnesses.",
+            "At my club until ten, then home. Half a dozen respectable men will swear to it.",
+            "Demand away. Without a warrant you will not set foot in my house - and no magistrate will grant one on gossip.",
+            "Steady, Inspector. Better than steady, in fact. Trade finds its level.",
+            "The ledgers balance. The routine holds. Life, regrettably, goes on."
+        };
+
+        valeReturnQuestions = new List<QuestionEntry>();
+        for (int i = 0; i < q.Length; i++)
+        {
+            QuestionEntry entry = new QuestionEntry();
+            entry.question = q[i];
+            entry.answer = a[i];
+            valeReturnQuestions.Add(entry);
         }
     }
 
@@ -436,8 +568,31 @@ public class InterrogationManager : MonoBehaviour
     public void BeginSecretary()
     {
         EnsureSecretaryQuestions();
+        bool followUp = ProgressionState.affair_note_found;
+        List<QuestionEntry> data = new List<QuestionEntry>();
+        if (secretaryQuestions != null)
+            data.AddRange(secretaryQuestions);
+        if (followUp && secretaryFollowUpQuestions != null)
+            data.AddRange(secretaryFollowUpQuestions);
         DialogueCharacter secretary = secretaryWitness != null ? secretaryWitness : witness;
-        PrepareInterview(2, secretaryQuestions, secretary, secretaryOpeningLine, secretaryExitLabel);
+        PrepareInterview(2, data, secretary, secretaryOpeningLine, secretaryExitLabel);
+        secretaryFollowUpActive = followUp;
+    }
+
+    /// <summary>Starts the Act 5 Evelyn Blackwood interview (no investigation).</summary>
+    public void BeginEvelyn()
+    {
+        EnsureEvelynQuestions();
+        DialogueCharacter evelyn = evelynWitness != null ? evelynWitness : witness;
+        PrepareInterview(3, evelynQuestions, evelyn, evelynOpeningLine, evelynExitLabel);
+    }
+
+    /// <summary>Starts the Act 6 Jonathan Vale return interview (still no search).</summary>
+    public void BeginValeReturn()
+    {
+        EnsureValeReturnQuestions();
+        DialogueCharacter vale = valeWitness != null ? valeWitness : witness;
+        PrepareInterview(4, valeReturnQuestions, vale, valeReturnOpeningLine, valeExitLabel);
     }
 
     private void PrepareInterview(int kind, List<QuestionEntry> data,
@@ -446,6 +601,10 @@ public class InterrogationManager : MonoBehaviour
         if (sequence != null) StopCoroutine(sequence);
         valeMode = kind == 1;
         secretaryMode = kind == 2;
+        if (!secretaryMode)
+            secretaryFollowUpActive = false;
+        evelynMode = kind == 3;
+        valeReturnMode = kind == 4;
         activeQuestions = data != null ? data : new List<QuestionEntry>();
         activeWitness = speaker;
         activeOpeningLine = opening;

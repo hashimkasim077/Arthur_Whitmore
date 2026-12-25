@@ -211,6 +211,22 @@ public class SpoonPuzzle : MonoBehaviour
                 puzzleGroup.blocksRaycasts = false;
             }
             if (closeButton != null) closeButton.gameObject.SetActive(false);
+            // Hide every room hotspot too, otherwise the scene-authored
+            // cabinet/table hotspots stay visible over the opening
+            // slideshow, the city map and other views. SetRoom re-shows
+            // the correct hotspots when a room is actually entered.
+            SetGroup(kitchenTableHotspot, false);
+            SetGroup(cabinetHotspot, false);
+            SetGroup(diningTableHotspot, false);
+            SetGroup(bedroomDrawerHotspot, false);
+            SetGroup(extraLeftHotspot, false);
+            SetGroup(extraRightHotspot, false);
+            if (extraCabinetView != null)
+            {
+                extraCabinetView.alpha = 0f;
+                extraCabinetView.blocksRaycasts = false;
+                extraCabinetView.interactable = false;
+            }
         }
     }
 

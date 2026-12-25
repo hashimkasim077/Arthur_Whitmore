@@ -101,12 +101,42 @@ public class ComicSlideshow : MonoBehaviour
     [Header("Act 4 - Edmund's Office")]
     [Tooltip("Runtime office view with the Act 4 puzzles and interviews.")]
     public EdmundOffice office;
+    private bool officeChoiceOpen;
+    private bool secretaryInterviewOpened;
+    private bool officeChoiceBuilt;
+    private CanvasGroup officeChoiceGroup;
+    private RectTransform officeChoiceRoot;
+    private Font officeChoiceFont;
+    private int mapMarkerRevealVersion;
+
+    [Header("Act 5/7 - Blackwood House")]
+    [Tooltip("Static backdrop shown behind the Act 5 Evelyn Blackwood interview.")]
+    public Texture2D evelynInterviewBackdrop;
+    [Tooltip("Runtime Blackwood House investigation view (Act 7).")]
+    public BlackwoodHouse blackwoodHouse;
+    private bool evelynInterviewOpened;
+    private bool valeReturnOpened;
 
     /// <summary>True while the Act 3 interview view is on screen.</summary>
     public bool IsValeInterviewOpen { get { return valeInterviewOpened; } }
 
     /// <summary>True while the Act 4 office view is on screen.</summary>
     public bool IsOfficeOpen { get { return office != null && office.IsOpen; } }
+
+    /// <summary>True while the map choice overlay for Edmund's Office is shown.</summary>
+    public bool IsOfficeChoiceOpen { get { return officeChoiceOpen; } }
+
+    /// <summary>True while the Act 4 secretary interview is running.</summary>
+    public bool IsSecretaryInterviewOpen { get { return secretaryInterviewOpened; } }
+
+    /// <summary>True while the Act 5 Evelyn Blackwood interview is on screen.</summary>
+    public bool IsEvelynInterviewOpen { get { return evelynInterviewOpened; } }
+
+    /// <summary>True while the Act 6 Vale return interview is on screen.</summary>
+    public bool IsValeReturnOpen { get { return valeReturnOpened; } }
+
+    /// <summary>True while the Act 7 Blackwood House view is on screen.</summary>
+    public bool IsBlackwoodHouseOpen { get { return blackwoodHouse != null && blackwoodHouse.IsOpen; } }
 
     [Header("Timing")]
     [Tooltip("How long each image stays fully visible (seconds).")]
@@ -187,10 +217,32 @@ public class ComicSlideshow : MonoBehaviour
             return;
         }
 
+        // Escape leaves the Act 4 secretary / Act 5 / Act 6 interviews the same way.
+        if (secretaryInterviewOpened || evelynInterviewOpened || valeReturnOpened)
+        {
+            if (interrogationManager != null)
+                interrogationManager.End();
+            return;
+        }
+
+        // Escape closes the Act 4 choice overlay and returns to the map.
+        if (officeChoiceOpen)
+        {
+            CloseOfficeChoice();
+            return;
+        }
+
         // Escape closes the Act 4 office view.
         if (IsOfficeOpen)
         {
             office.Close();
+            return;
+        }
+
+        // Escape closes the Act 7 Blackwood House view.
+        if (IsBlackwoodHouseOpen)
+        {
+            blackwoodHouse.Close();
             return;
         }
 
@@ -493,11 +545,26 @@ public class ComicSlideshow : MonoBehaviour
 
     private IEnumerator RevealMapMarker()
     {
+        int version = ++mapMarkerRevealVersion;
         if (mapMarker == null)
             yield break;
         mapMarker.blocksRaycasts = true;
         mapMarker.interactable = true;
-        yield return FadeGroup(mapMarker, 0f, 1f, 0.5f);
+        const float duration = 0.5f;
+        float elapsed = 0f;
+        mapMarker.alpha = 0f;
+        while (elapsed < duration)
+        {
+            if (version != mapMarkerRevealVersion)
+                yield break;
+            elapsed += Time.unscaledDeltaTime;
+            mapMarker.alpha = Mathf.Clamp01(elapsed / duration);
+            yield return null;
+        }
+        // Superseded by a view opening while the marker was fading in.
+        if (version != mapMarkerRevealVersion)
+            yield break;
+        mapMarker.alpha = 1f;
     }
 
     /// <summary>Act 3: opens the Jonathan Vale interview from the city map.</summary>
@@ -550,20 +617,301 @@ public class ComicSlideshow : MonoBehaviour
         yield return RevealMapMarker();
     }
 
-    /// <summary>Act 4: opens Edmund's Office from the city map.</summary>
+    /// <summary>Act 4: selecting Edmund's Office on the map opens the choice overlay.</summary>
     public void OpenOffice()
     {
         if (!mapReached || office == null || office.IsOpen || displayImage == null)
             return;
         if (!ProgressionState.act3_vale_interviewed && !ProgressionState.act4_office_unlocked)
             return;
-        StartCoroutine(OfficeRoutine());
+        if (officeChoiceOpen || secretaryInterviewOpened)
+            return;
+
+        officeChoiceOpen = true;
+        HideMapMarkerForView();
+        EnsureOfficeChoiceBuilt();
+        ShowOfficeChoice(true);
     }
 
-    private IEnumerator OfficeRoutine()
+    /// <summary>Choice overlay option 1: talk to the Secretary in the Question Box.</summary>
+    public void ChooseTalkToSecretary()
     {
-        // Hide the map marker so its hotspots cannot be clicked while the
-        // office view is up.
+        if (!officeChoiceOpen || secretaryInterviewOpened || interrogationManager == null)
+            return;
+        StartCoroutine(SecretaryRoutine());
+    }
+
+    /// <summary>Choice overlay option 2: inspect the office in the point-and-zoom view.</summary>
+    public void ChooseInspectOffice()
+    {
+        if (!officeChoiceOpen || office == null || office.IsOpen)
+            return;
+        StartCoroutine(OfficeInspectionRoutine());
+    }
+
+    /// <summary>Closes the choice overlay and returns cleanly to the city map.</summary>
+    public void CloseOfficeChoice()
+    {
+        if (!officeChoiceOpen)
+            return;
+        officeChoiceOpen = false;
+        ShowOfficeChoice(false);
+        StartCoroutine(RevealMapMarker());
+    }
+
+    private IEnumerator SecretaryRoutine()
+    {
+        secretaryInterviewOpened = true;
+        officeChoiceOpen = false;
+        ShowOfficeChoice(false);
+
+        yield return Fade(1f, 0f, 0.4f);
+        if (office != null && office.officeBackdrop != null)
+            displayImage.texture = office.officeBackdrop;
+        yield return Fade(0f, 1f, 0.4f);
+
+        bool followUp = ProgressionState.affair_note_found;
+        interrogationManager.BeginSecretary();
+        while (interrogationManager.IsActive)
+            yield return null;
+
+        // Only the post-note visit reveals Evelyn and yields her notes.
+        if (followUp)
+        {
+            ProgressionState.secretary_evelyn_revealed = true;
+            if (!GameInventory.Has("secretary_notes"))
+            {
+                GameInventory.Add("secretary_notes", "Secretary Notes (Evelyn Blackwood)",
+                    office != null ? office.secretaryNotesTexture : null);
+            }
+        }
+        secretaryInterviewOpened = false;
+
+        yield return ReturnToMapAfterInterview();
+    }
+
+    private IEnumerator OfficeInspectionRoutine()
+    {
+        officeChoiceOpen = false;
+        ShowOfficeChoice(false);
+        office.Open();
+        while (office.IsOpen)
+            yield return null;
+        yield return RevealMapMarker();
+    }
+
+    private void HideMapMarkerForView()
+    {
+        // Invalidate any fade-in coroutine still running from the map.
+        mapMarkerRevealVersion++;
+        if (mapMarker == null)
+            return;
+        mapMarker.blocksRaycasts = false;
+        mapMarker.interactable = false;
+        mapMarker.alpha = 0f;
+    }
+
+    // ------------------------------------------------------------------
+    // Act 4 office choice overlay (built at runtime on CutsceneCanvas)
+    // ------------------------------------------------------------------
+
+    private void EnsureOfficeChoiceBuilt()
+    {
+        if (officeChoiceBuilt)
+            return;
+        officeChoiceBuilt = true;
+
+        Canvas canvas = FindAnyObjectByType<Canvas>();
+        if (canvas == null)
+        {
+            Debug.LogWarning("[ComicSlideshow] No canvas found for the office choice overlay.");
+            return;
+        }
+
+        Text sample = FindAnyObjectByType<Text>();
+        if (sample == null || sample.font == null)
+        {
+            Text[] texts = FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                if (texts[i] != null && texts[i].font != null)
+                {
+                    sample = texts[i];
+                    break;
+                }
+            }
+        }
+        officeChoiceFont = sample != null && sample.font != null
+            ? sample.font
+            : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        GameObject root = new GameObject("OfficeChoiceOverlay",
+            typeof(RectTransform), typeof(CanvasGroup));
+        root.transform.SetParent(canvas.transform, false);
+        officeChoiceRoot = root.GetComponent<RectTransform>();
+        officeChoiceRoot.anchorMin = Vector2.zero;
+        officeChoiceRoot.anchorMax = Vector2.one;
+        officeChoiceRoot.offsetMin = Vector2.zero;
+        officeChoiceRoot.offsetMax = Vector2.zero;
+        officeChoiceGroup = root.GetComponent<CanvasGroup>();
+        SetChoiceGroup(officeChoiceGroup, false);
+
+        // Full-screen dimmer: swallows every click meant for the map.
+        GameObject dim = new GameObject("Dim",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        dim.transform.SetParent(root.transform, false);
+        RectTransform dimRT = dim.GetComponent<RectTransform>();
+        dimRT.anchorMin = Vector2.zero;
+        dimRT.anchorMax = Vector2.one;
+        dimRT.offsetMin = Vector2.zero;
+        dimRT.offsetMax = Vector2.zero;
+        Image dimImage = dim.GetComponent<Image>();
+        dimImage.color = new Color(0.02f, 0.018f, 0.014f, 0.78f);
+        dimImage.raycastTarget = true;
+
+        // Centered panel.
+        GameObject panel = new GameObject("Panel",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panel.transform.SetParent(root.transform, false);
+        RectTransform panelRT = panel.GetComponent<RectTransform>();
+        panelRT.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRT.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRT.pivot = new Vector2(0.5f, 0.5f);
+        panelRT.anchoredPosition = Vector2.zero;
+        panelRT.sizeDelta = new Vector2(760f, 520f);
+        Image panelImage = panel.GetComponent<Image>();
+        panelImage.color = new Color(0.07f, 0.06f, 0.05f, 0.98f);
+        panelImage.raycastTarget = true;
+
+        MakeChoiceText("Title", panel.transform, "EDMUND'S OFFICE",
+            new Vector2(0.5f, 0.85f), new Vector2(640f, 60f), 42,
+            FontStyle.Bold, new Color(0.96f, 0.88f, 0.64f, 1f));
+        MakeChoiceText("Subtitle", panel.transform, "How will you proceed?",
+            new Vector2(0.5f, 0.75f), new Vector2(640f, 40f), 23,
+            FontStyle.Normal, new Color(0.82f, 0.78f, 0.69f, 1f));
+
+        GameObject divider = new GameObject("Divider",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        divider.transform.SetParent(panel.transform, false);
+        RectTransform divRT = divider.GetComponent<RectTransform>();
+        divRT.anchorMin = new Vector2(0.5f, 0.675f);
+        divRT.anchorMax = new Vector2(0.5f, 0.675f);
+        divRT.pivot = new Vector2(0.5f, 0.5f);
+        divRT.anchoredPosition = Vector2.zero;
+        divRT.sizeDelta = new Vector2(540f, 2f);
+        Image divImage = divider.GetComponent<Image>();
+        divImage.color = new Color(0.96f, 0.88f, 0.64f, 0.35f);
+        divImage.raycastTarget = false;
+
+        MakeChoiceButton("TalkToSecretary", panel.transform, "Talk to Secretary",
+            new Vector2(0.5f, 0.51f), new Vector2(540f, 88f), 30,
+            new Color(0.17f, 0.135f, 0.09f, 0.98f),
+            new Color(0.30f, 0.235f, 0.15f, 1f),
+            ChooseTalkToSecretary);
+        MakeChoiceButton("InspectOffice", panel.transform, "Inspect Office",
+            new Vector2(0.5f, 0.34f), new Vector2(540f, 88f), 30,
+            new Color(0.17f, 0.135f, 0.09f, 0.98f),
+            new Color(0.30f, 0.235f, 0.15f, 1f),
+            ChooseInspectOffice);
+        MakeChoiceButton("CloseOfficeChoice", panel.transform, "Back to Map",
+            new Vector2(0.5f, 0.15f), new Vector2(260f, 54f), 22,
+            new Color(0.10f, 0.095f, 0.08f, 0.95f),
+            new Color(0.20f, 0.18f, 0.14f, 1f),
+            CloseOfficeChoice);
+    }
+
+    private void ShowOfficeChoice(bool show)
+    {
+        if (show && officeChoiceRoot != null)
+            officeChoiceRoot.SetAsLastSibling();
+        SetChoiceGroup(officeChoiceGroup, show);
+    }
+
+    private static void SetChoiceGroup(CanvasGroup group, bool show)
+    {
+        if (group == null)
+            return;
+        group.alpha = show ? 1f : 0f;
+        group.blocksRaycasts = show;
+        group.interactable = show;
+    }
+
+    private Text MakeChoiceText(string name, Transform parent, string content,
+        Vector2 anchor, Vector2 size, int fontSize, FontStyle style, Color color)
+    {
+        GameObject go = new GameObject(name,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = anchor;
+        rt.anchorMax = anchor;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = size;
+
+        Text text = go.GetComponent<Text>();
+        text.text = content;
+        text.font = officeChoiceFont;
+        text.fontSize = fontSize;
+        text.fontStyle = style;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = color;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private Button MakeChoiceButton(string name, Transform parent, string label,
+        Vector2 anchor, Vector2 size, int fontSize, Color normal, Color highlighted,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject go = new GameObject(name,
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = anchor;
+        rt.anchorMax = anchor;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = size;
+
+        Image image = go.GetComponent<Image>();
+        image.color = normal;
+        image.raycastTarget = true;
+
+        Button button = go.GetComponent<Button>();
+        button.targetGraphic = image;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = normal;
+        colors.highlightedColor = highlighted;
+        colors.pressedColor = new Color(normal.r * 0.7f, normal.g * 0.7f, normal.b * 0.7f, normal.a);
+        colors.selectedColor = normal;
+        colors.disabledColor = new Color(0.1f, 0.1f, 0.1f, 0.6f);
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(onClick);
+
+        MakeChoiceText("Label", go.transform, label, new Vector2(0.5f, 0.5f),
+            new Vector2(size.x - 30f, size.y), fontSize, FontStyle.Normal,
+            new Color(0.97f, 0.92f, 0.80f, 1f));
+        return button;
+    }
+
+    /// <summary>Act 5: opens the Evelyn Blackwood interview (no investigation).</summary>
+    public void OpenEvelynInterview()
+    {
+        if (!mapReached || evelynInterviewOpened || displayImage == null || interrogationManager == null)
+            return;
+        if (!ProgressionState.act4_blackwood_address_found)
+            return;
+        StartCoroutine(EvelynInterviewRoutine());
+    }
+
+    private IEnumerator EvelynInterviewRoutine()
+    {
+        evelynInterviewOpened = true;
+
         if (mapMarker != null)
         {
             mapMarker.blocksRaycasts = false;
@@ -571,8 +919,82 @@ public class ComicSlideshow : MonoBehaviour
             yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
         }
 
-        office.Open();
-        while (office.IsOpen)
+        yield return Fade(1f, 0f, 0.4f);
+        if (evelynInterviewBackdrop != null)
+            displayImage.texture = evelynInterviewBackdrop;
+        yield return Fade(0f, 1f, 0.4f);
+
+        interrogationManager.BeginEvelyn();
+        while (interrogationManager.IsActive)
+            yield return null;
+
+        // Act 5 complete -> Act 6 (Vale return) is unlocked. No search here.
+        ProgressionState.act5_blackwood_visited = true;
+        ProgressionState.act6_vale_revisit_unlocked = true;
+        evelynInterviewOpened = false;
+
+        yield return ReturnToMapAfterInterview();
+    }
+
+    /// <summary>Act 6: opens the Jonathan Vale return interview (no search).</summary>
+    public void OpenValeReturnInterview()
+    {
+        if (!mapReached || valeReturnOpened || displayImage == null || interrogationManager == null)
+            return;
+        if (!ProgressionState.act6_vale_revisit_unlocked)
+            return;
+        StartCoroutine(ValeReturnRoutine());
+    }
+
+    private IEnumerator ValeReturnRoutine()
+    {
+        valeReturnOpened = true;
+
+        if (mapMarker != null)
+        {
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
+            yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
+        }
+
+        yield return Fade(1f, 0f, 0.4f);
+        if (valeInterviewBackdrop != null)
+            displayImage.texture = valeInterviewBackdrop;
+        yield return Fade(0f, 1f, 0.4f);
+
+        interrogationManager.BeginValeReturn();
+        while (interrogationManager.IsActive)
+            yield return null;
+
+        // Act 6 complete -> Act 7 (Blackwood Visit 2) is unlocked.
+        ProgressionState.act6_vale_revisited = true;
+        ProgressionState.act7_blackwood_visit2_unlocked = true;
+        valeReturnOpened = false;
+
+        yield return ReturnToMapAfterInterview();
+    }
+
+    /// <summary>Act 7: opens the empty Blackwood House investigation.</summary>
+    public void OpenBlackwoodHouse()
+    {
+        if (!mapReached || blackwoodHouse == null || blackwoodHouse.IsOpen || displayImage == null)
+            return;
+        if (!ProgressionState.act7_blackwood_visit2_unlocked)
+            return;
+        StartCoroutine(BlackwoodHouseRoutine());
+    }
+
+    private IEnumerator BlackwoodHouseRoutine()
+    {
+        if (mapMarker != null)
+        {
+            mapMarker.blocksRaycasts = false;
+            mapMarker.interactable = false;
+            yield return FadeGroup(mapMarker, mapMarker.alpha, 0f, 0.25f);
+        }
+
+        blackwoodHouse.Open();
+        while (blackwoodHouse.IsOpen)
             yield return null;
 
         yield return RevealMapMarker();
@@ -583,6 +1005,9 @@ public class ComicSlideshow : MonoBehaviour
 
     /// <summary>True while the player is exploring the house interior.</summary>
     public bool HouseOpened { get { return houseOpened; } }
+
+    /// <summary>True once the city map has been reached (markers may show).</summary>
+    public bool MapReached { get { return mapReached; } }
 
     /// <summary>Called by the house marker on the map. Enters the living room.</summary>
     public void OpenHouse()
@@ -713,6 +1138,11 @@ public class ComicSlideshow : MonoBehaviour
 
     private IEnumerator ReturnToMap()
     {
+        // Hide room hotspots/puzzle views so they do not float over the map.
+        if (clockPuzzle != null) clockPuzzle.SetRoom(-1);
+        if (bookshelfPuzzle != null) bookshelfPuzzle.SetRoom(-1);
+        if (spoonPuzzle != null) spoonPuzzle.NoteRoom(-1);
+
         if (houseNavigation != null)
         {
             houseNavigation.blocksRaycasts = false;
